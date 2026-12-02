@@ -75,8 +75,17 @@ final class SemanticSearch {
    *   descriptor label are omitted. No source fields are changed.
    *
    * @return string
-   *   One document, not chunks. For example, with metadata disabled:
-   *   "search_document: Title: Example\nDescription: Text\nSummary: Details".
+   *   One document, not chunks. With metadata disabled, for example:
+   *   @code
+   *   search_document: Title: Example
+   *   Description: Text
+   *   Summary: Details
+   *   @endcode
+   *   With metadata enabled, these lines are appended:
+   *   @code
+   *   Alternative terms: Alias one; Alias two
+   *   MeSH: Descriptor one; Descriptor two
+   *   @endcode
    *   Preserves the topic-v1 format so unchanged inputs keep their hashes.
    */
   public function input(NodeInterface $node): string {
