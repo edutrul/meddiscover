@@ -182,4 +182,54 @@ final class SemanticSearchTest extends KernelTestBase {
     $this->search->indexTopics(0);
   }
 
+  /**
+   * A real node save queues an integer ID that the registered worker indexes.
+   */
+  public function testQueueProcessesLatestTopic(): void {
+    $this->container->set('med_search.search', $this->search);
+    $queue = $this->container->get('queue')->get('med_topic_embedding');
+    $queue->createQueue();
+    $node = Node::create([
+      'type' => 'med_health_topic',
+      'title' => 'Queued example',
+      'langcode' => 'en',
+      'status' => NodeInterface::PUBLISHED,
+      'field_med_summary_plain' => 'Original details',
+    ]);
+    $node->save();
+    $this->assertSame(1, $queue->numberOfItems());
+    $storage = $this->container->get('entity_type.manager')->getStorage('node');
+    $storage->resetCache([$node->id()]);
+    /** @var \Drupal\node\NodeInterface $reloaded */
+    $reloaded = $storage->load($node->id());
+    $this->assertSame((int) $node->id(), (int) $reloaded->id());
+    $item = $queue->claimItem();
+    $this->assertIsInt($item->data);
+    $this->assertSame((int) $reloaded->id(), $item->data);
+    // Edit after enqueueing: the first item must index the latest content.
+    $reloaded->set('field_med_summary_plain', 'Latest details')->save();
+    $worker = $this->container->get('plugin.manager.queue_worker')->createInstance('med_topic_embedding');
+    $this->assertSame(30, $worker->getPluginDefinition()['cron']['time']);
+    $worker->processItem($item->data);
+    $queue->deleteItem($item);
+    $db = $this->container->get('database');
+    $row = $db->select('med_topic_embeddings', 'e')->fields('e')
+      ->condition('topic_id', $reloaded->id())->execute()->fetchAssoc();
+    $this->assertSame($this->search->input($reloaded), $row['input_text']);
+    $this->assertStringContainsString('Latest details', $row['input_text']);
+    $this->assertSame('[1,0,0]', $row['embedding']);
+    // The second save queued another item; it must leave the row unchanged.
+    $next = $queue->claimItem();
+    $this->assertNotFalse($next);
+    $worker->processItem($next->data);
+    $queue->deleteItem($next);
+    $again = $db->select('med_topic_embeddings', 'e')->fields('e')
+      ->condition('topic_id', $reloaded->id())->execute()->fetchAssoc();
+    $this->assertSame($row, $again);
+    $this->assertSame(0, $queue->numberOfItems());
+    // A save without embedding-input changes must not create more work.
+    $reloaded->save();
+    $this->assertSame(0, $queue->numberOfItems());
+  }
+
 }
