@@ -6,6 +6,7 @@ use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\node\NodeInterface;
@@ -15,8 +16,46 @@ use Drupal\node\NodeInterface;
  */
 final class SemanticSearch {
 
+  /**
+   * Version of the reproducible topic text used for hashes and embeddings.
+   */
   public const MED_INPUT_VERSION = 'topic-v1';
 
+  private const MED_TOPIC_BUNDLE = 'med_health_topic';
+
+  /**
+   * The approved corpus is English, regardless of the site default language.
+   *
+   * Core LANGCODE_DEFAULT is 'x-default', not an English content langcode.
+   */
+  private const MED_CORPUS_LANGCODE = 'en';
+
+  private const MED_EMBEDDING_SLOT = 'topic';
+
+  private const MED_MAX_QUERY_LENGTH = 500;
+
+  private const MED_MAX_RESULTS = 20;
+
+  private const MED_INDEX_LOCK_TIMEOUT = 900;
+
+  /**
+   * Construct the indexer/retriever with Drupal storage and provider services.
+   *
+   * @param \Drupal\Core\Database\Connection $db
+   *   Drupal database connection with the pgvector extension enabled.
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entities
+   *   Loads topics through node storage and entity queries.
+   * @param \Drupal\med_search\EmbedderInterface $embedder
+   *   Validates the model and generates document/query vectors.
+   * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
+   *   Supplies med_search.settings (model identity, dimensions and limits).
+   * @param \Drupal\Core\Lock\LockBackendInterface $lock
+   *   Serializes indexing runs.
+   * @param \Drupal\Component\Datetime\TimeInterface $time
+   *   Supplies the embedding generation timestamp.
+   * @param \Drupal\Core\Session\AccountInterface $currentUser
+   *   Account used to check view access during retrieval.
+   */
   public function __construct(
     private Connection $db,
     private EntityTypeManagerInterface $entities,
@@ -29,39 +68,123 @@ final class SemanticSearch {
 
   /**
    * Build precisely the same document representation for indexing/freshness.
+   *
+   * @param \Drupal\node\NodeInterface $node
+   *   Topic whose title, description, summary and optional metadata are read.
+   *   Absent or empty fields contribute blank text; references without a
+   *   descriptor label are omitted. No source fields are changed.
+   *
+   * @return string
+   *   One document, not chunks. For example, with metadata disabled:
+   *   "search_document: Title: Example\nDescription: Text\nSummary: Details".
+   *   Preserves the topic-v1 format so unchanged inputs keep their hashes.
    */
   public function input(NodeInterface $node): string {
     $text = 'search_document: Title: ' . $node->label()
-      . "\nDescription: " . $node->field_med_description->value
-      . "\nSummary: " . $node->field_med_summary_plain->value;
+      . "\nDescription: " . self::fieldText($node, 'field_med_description')
+      . "\nSummary: " . self::fieldText($node, 'field_med_summary_plain');
     if ($this->configFactory->get('med_search.settings')->get('include_metadata')) {
-      $aliases = [];
-      foreach (['field_med_also_called', 'field_med_see_reference'] as $field) {
-        foreach ($node->get($field) as $item) {
-          $aliases[] = $item->value;
-        }
-      }
-      $mesh = [];
-      foreach ($node->field_med_mesh->referencedEntities() as $term) {
-        $mesh[] = $term->field_med_descriptor_label->value;
-      }
-      $text .= "\nAlternative terms: " . implode('; ', $aliases) . "\nMeSH: " . implode('; ', $mesh);
+      $text .= "\nAlternative terms: " . implode('; ', self::alternativeTerms($node))
+        . "\nMeSH: " . implode('; ', self::meshLabels($node));
     }
     return $text;
   }
 
   /**
+   * Collect nonempty alternative terms in their original field/item order.
+   *
+   * @param \Drupal\node\NodeInterface $node
+   *   Topic with optional also-called and see-reference fields.
+   *
+   * @return string[]
+   *   For example, ['Alias one', 'Alias two', 'Reference'], or an empty list.
+   */
+  private static function alternativeTerms(NodeInterface $node): array {
+    $aliases = [];
+    foreach (['field_med_also_called', 'field_med_see_reference'] as $field) {
+      if (!$node->hasField($field) || $node->get($field)->isEmpty()) {
+        continue;
+      }
+      foreach ($node->get($field) as $item) {
+        if (!$item->isEmpty()) {
+          $aliases[] = (string) $item->get('value')->getValue();
+        }
+      }
+    }
+    return $aliases;
+  }
+
+  /**
+   * Collect nonempty descriptor labels from the topic's MeSH references.
+   *
+   * @param \Drupal\node\NodeInterface $node
+   *   Topic with an optional MeSH entity-reference field.
+   *
+   * @return string[]
+   *   For example, ['Synthetic MeSH']. Missing fields, dangling references and
+   *   missing/empty labels are omitted; reference order is preserved.
+   */
+  private static function meshLabels(NodeInterface $node): array {
+    if (!$node->hasField('field_med_mesh') || $node->get('field_med_mesh')->isEmpty()) {
+      return [];
+    }
+    $labels = [];
+    /** @var \Drupal\taxonomy\TermInterface $term */
+    foreach ($node->get('field_med_mesh')->referencedEntities() as $term) {
+      $label = self::fieldText($term, 'field_med_descriptor_label');
+      if ($label !== '') {
+        $labels[] = $label;
+      }
+    }
+    return $labels;
+  }
+
+  /**
+   * Read a single-value text field, treating absent or empty fields as blank.
+   *
+   * @param \Drupal\Core\Entity\FieldableEntityInterface $entity
+   *   A topic or referenced taxonomy term.
+   * @param string $field
+   *   Machine name of a text field with a value property.
+   *
+   * @return string
+   *   The first item's text, or an empty string when unavailable.
+   */
+  private static function fieldText(FieldableEntityInterface $entity, string $field): string {
+    if (!$entity->hasField($field) || $entity->get($field)->isEmpty()) {
+      return '';
+    }
+    return (string) $entity->get($field)->first()->get('value')->getValue();
+  }
+
+  /**
    * Generate missing/changed embeddings; publish each row only after success.
+   *
+   * @param int|null $topic_id
+   *   A positive node ID to reindex, or NULL for all published English topics.
+   *   An unknown or ineligible ID produces zero generated/skipped counts.
+   *
+   * @return array{generated: int, skipped: int}
+   *   For example, ['generated' => 1, 'skipped' => 23]. Unchanged inputs skip
+   *   provider calls; changed inputs atomically replace the matching row.
+   *
+   * @throws \InvalidArgumentException
+   *   When the supplied topic ID is not positive.
+   * @throws \RuntimeException
+   *   When another run holds the lock or the embedding provider fails.
    */
   public function indexTopics(?int $topic_id = NULL): array {
-    if (!$this->lock->acquire('med_search_index', 900)) {
+    if ($topic_id !== NULL && $topic_id < 1) {
+      throw new \InvalidArgumentException('The topic ID must be positive.');
+    }
+    if (!$this->lock->acquire('med_search_index', self::MED_INDEX_LOCK_TIMEOUT)) {
       throw new \RuntimeException('A topic embedding import is already running.');
     }
     try {
       $config = $this->configFactory->get('med_search.settings');
       $storage = $this->entities->getStorage('node');
-      $query = $storage->getQuery()->accessCheck(FALSE)->condition('type', 'med_health_topic')
-        ->condition('langcode', 'en')->condition('status', 1);
+      $query = $storage->getQuery()->accessCheck(FALSE)->condition('type', self::MED_TOPIC_BUNDLE)
+        ->condition('langcode', self::MED_CORPUS_LANGCODE)->condition('status', NodeInterface::PUBLISHED);
       if ($topic_id !== NULL) {
         $query->condition('nid', $topic_id);
       }
@@ -71,12 +194,13 @@ final class SemanticSearch {
       foreach ($storage->loadMultiple($ids) as $node) {
         $text = $this->input($node);
         $hash = hash('sha256', $text);
-        $args = [
-          ':topic' => $node->id(),
-          ':digest' => $config->get('model_digest'),
-          ':version' => self::MED_INPUT_VERSION,
-        ];
-        $existing = $this->db->query("SELECT content_hash, dimensions FROM {med_topic_embeddings} WHERE topic_id = :topic AND model_digest = :digest AND input_version = :version AND slot = 'topic'", $args)->fetchAssoc();
+        $existing = $this->db->select('med_topic_embeddings', 'e')
+          ->fields('e', ['content_hash', 'dimensions'])
+          ->condition('topic_id', $node->id())
+          ->condition('model_digest', $config->get('model_digest'))
+          ->condition('input_version', self::MED_INPUT_VERSION)
+          ->condition('slot', self::MED_EMBEDDING_SLOT)
+          ->execute()->fetchAssoc();
         if ($existing && $existing['content_hash'] === $hash && (int) $existing['dimensions'] === (int) $config->get('dimensions')) {
           $counts['skipped']++;
           continue;
@@ -86,17 +210,22 @@ final class SemanticSearch {
           $model_verified = TRUE;
         }
         $vector = $this->embedder->embed($text);
-        $args += [
-          ':model' => $this->embedder->modelId(),
-          ':dimensions' => $config->get('dimensions'),
-          ':hash' => $hash,
-          ':text' => $text,
-          ':vector' => json_encode($vector, JSON_THROW_ON_ERROR),
-          ':generated' => $this->time->getCurrentTime(),
-        ];
-        $this->db->query("INSERT INTO {med_topic_embeddings} (topic_id, slot, model, model_digest, dimensions, input_version, content_hash, input_text, embedding, generated_at)
-          VALUES (:topic, 'topic', :model, :digest, :dimensions, :version, :hash, :text, CAST(:vector AS vector), :generated)
-          ON CONFLICT (topic_id, model_digest, slot, input_version) DO UPDATE SET model = EXCLUDED.model, dimensions = EXCLUDED.dimensions, content_hash = EXCLUDED.content_hash, input_text = EXCLUDED.input_text, embedding = EXCLUDED.embedding, generated_at = EXCLUDED.generated_at", $args);
+        // PostgreSQL accepts the bound vector literal as the column's type.
+        $this->db->upsert('med_topic_embeddings')
+          ->key(['topic_id', 'model_digest', 'slot', 'input_version'])
+          ->fields([
+            'topic_id' => $node->id(),
+            'model_digest' => $config->get('model_digest'),
+            'slot' => self::MED_EMBEDDING_SLOT,
+            'input_version' => self::MED_INPUT_VERSION,
+            'model' => $this->embedder->modelId(),
+            'dimensions' => $config->get('dimensions'),
+            'content_hash' => $hash,
+            'input_text' => $text,
+            'embedding' => json_encode($vector, JSON_THROW_ON_ERROR),
+            'generated_at' => $this->time->getCurrentTime(),
+          ])
+          ->execute();
         $counts['generated']++;
       }
       return $counts;
@@ -114,43 +243,68 @@ final class SemanticSearch {
    * The caller receives accepted topics and scores for display or use as
    * conversational evidence. Embedding debug output can include the vector.
    *
+   * @param string $query
+   *   Nonblank question, at most MED_MAX_QUERY_LENGTH characters after trim.
+   * @param float|null $threshold
+   *   Minimum cosine similarity in [-1, 1], or NULL for the configured value.
+   * @param int|null $limit
+   *   Maximum accepted results, from 1 to MED_MAX_RESULTS, or NULL for config.
+   * @param bool $includeEmbedding
+   *   Include model/input/vector debug data in the response when TRUE.
+   *
+   * @return array
+   *   Results contain node objects and computed similarity values, followed by
+   *   embedding_ms and retrieval_ms timings. No accepted topics means an empty
+   *   results list. Optional embedding_debug contains model, input and response
+   *   (dimensions and embedding). See docs/architecture/003-semantic-search.md
+   *   for illustrative inputs and response shapes.
+   *
+   * @throws \InvalidArgumentException
+   *   When the query, threshold or result limit is invalid.
+   * @throws \RuntimeException
+   *   When the embedding provider fails or its pinned model changes.
+   *
    * @see \Drupal\med_search\AiEmbedder::embedQuery()
    */
   public function search(string $query, ?float $threshold = NULL, ?int $limit = NULL, bool $includeEmbedding = FALSE): array {
     $query = trim($query);
-    if ($query === '' || mb_strlen($query) > 500) {
-      throw new \InvalidArgumentException('Enter a query between 1 and 500 characters.');
+    if ($query === '' || mb_strlen($query) > self::MED_MAX_QUERY_LENGTH) {
+      throw new \InvalidArgumentException(sprintf('Enter a query between 1 and %d characters.', self::MED_MAX_QUERY_LENGTH));
     }
     $config = $this->configFactory->get('med_search.settings');
     $threshold ??= (float) $config->get('threshold');
     $limit ??= (int) $config->get('result_limit');
-    if (!is_finite($threshold) || $threshold < -1 || $threshold > 1 || $limit < 1 || $limit > 20) {
+    if (!is_finite($threshold) || $threshold < -1 || $threshold > 1 || $limit < 1 || $limit > self::MED_MAX_RESULTS) {
       throw new \InvalidArgumentException('Invalid search threshold or result limit.');
     }
     $start = hrtime(TRUE);
     $vector = $this->embedder->embedQuery($query);
     $embedding_ms = (hrtime(TRUE) - $start) / 1e6;
     $start = hrtime(TRUE);
-    $args = [
-      ':vector' => json_encode($vector, JSON_THROW_ON_ERROR),
-      ':digest' => $config->get('model_digest'),
-      ':dimensions' => $config->get('dimensions'),
-      ':version' => self::MED_INPUT_VERSION,
-    ];
     // Filter freshness/access before limiting the exact ranking, so stale rows
     // cannot hide valid lower-ranked topics.
-    $rows = $this->db->query("SELECT topic_id, content_hash, 1 - (embedding <=> CAST(:vector AS vector)) AS similarity
-      FROM {med_topic_embeddings} WHERE model_digest = :digest AND dimensions = :dimensions
-      AND input_version = :version AND slot = 'topic' ORDER BY similarity DESC, topic_id ASC", $args)->fetchAll();
+    $ranking = $this->db->select('med_topic_embeddings', 'e')
+      ->fields('e', ['topic_id', 'content_hash'])
+      ->condition('model_digest', $config->get('model_digest'))
+      ->condition('dimensions', $config->get('dimensions'))
+      ->condition('input_version', self::MED_INPUT_VERSION)
+      ->condition('slot', self::MED_EMBEDDING_SLOT);
+    // The Database API has no cosine operator; keep only this pgvector-specific
+    // expression, binding the vector rather than interpolating it into SQL.
+    $ranking->addExpression('1 - (e.embedding <=> CAST(:vector AS vector))', 'similarity', [
+      ':vector' => json_encode($vector, JSON_THROW_ON_ERROR),
+    ]);
+    $rows = $ranking->orderBy('similarity', 'DESC')->orderBy('topic_id')->execute()->fetchAll();
     $storage = $this->entities->getStorage('node');
     $results = [];
     foreach ($rows as $row) {
       if ((float) $row->similarity < $threshold) {
         continue;
       }
+      /** @var \Drupal\node\NodeInterface|null $node */
       $node = $storage->load($row->topic_id);
-      if (!$node || $node->bundle() !== 'med_health_topic' || !$node->isPublished()
-        || $node->language()->getId() !== 'en' || !$node->access('view', $this->currentUser)
+      if (!$node || $node->bundle() !== self::MED_TOPIC_BUNDLE || !$node->isPublished()
+        || $node->language()->getId() !== self::MED_CORPUS_LANGCODE || !$node->access('view', $this->currentUser)
         || hash('sha256', $this->input($node)) !== $row->content_hash) {
         continue;
       }

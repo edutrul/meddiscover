@@ -43,6 +43,78 @@ The topic input concatenates title, meta description, plain-text summary, also-c
 
 `scripts/search/index.php` takes a lock and verifies the pinned model. It embeds only topics whose input hash, dimensions or model digest changed, then upserts on the unique key. Reruns create no duplicates; an unchanged corpus reports `generated: 0, skipped: 24`.
 
+### SemanticSearch API examples and defensive behavior
+
+`SemanticSearch::input(NodeInterface $node)` accepts a Drupal node and returns
+one reproducible document string. It uses `hasField()` and `isEmpty()` before
+reading text fields or following MeSH references. Missing/empty text fields
+contribute blank text; missing referenced entities and missing/empty descriptor
+labels are omitted. It does not change the original fields. For example, with
+metadata enabled, a synthetic node could produce:
+
+```text
+search_document: Title: Example
+Description: Short text
+Summary: Details
+Alternative terms: Alias one; Alias two; Reference
+MeSH: Synthetic MeSH
+```
+
+With metadata disabled, the last two lines are absent. The populated `topic-v1`
+representation is unchanged, preserving existing embedding hashes.
+
+`indexTopics(?int $topic_id = NULL)` accepts a positive node ID or `NULL` for all
+eligible topics. It uses a Drupal entity query with `NodeInterface::PUBLISHED`.
+The corpus language remains explicitly English (`MED_CORPUS_LANGCODE`), even
+if the site's default language changes. Core `LanguageInterface::LANGCODE_DEFAULT`
+is the special marker `x-default`, not the content language code `en`.
+Unknown, unpublished or non-English IDs produce zero counts; nonpositive IDs
+are rejected before acquiring the indexing lock. An illustrative response is:
+
+```php
+['generated' => 1, 'skipped' => 23]
+```
+
+Embedding storage is a custom Schema API table, not a content entity. Reads use
+Drupal Database API `select()` and writes use `upsert()` with the composite key
+`topic_id`, `model_digest`, `slot`, `input_version`. This retains atomic PostgreSQL
+conflict handling. Bound vector literals are accepted as the column's vector type.
+Only the pgvector cosine calculation needs a database-specific expression through
+`addExpression()`, with the query vector passed as a bound parameter.
+
+`search('synthetic query', 0.5, 2, FALSE)` passes the question, minimum cosine
+similarity, maximum accepted results and optional embedding-debug flag. Omitting
+the threshold or limit uses configuration. Blank/overlong queries, nonfinite or
+out-of-range thresholds, and limits outside 1–20 are rejected before calling AI.
+The response is a PHP array containing real node objects, not serialized nodes.
+This example shows its shape; the scores and timings below are illustrative,
+not measured relevance results:
+
+```php
+[
+  'results' => [
+    ['node' => $topic_node, 'similarity' => 1.0], // NodeInterface object.
+  ],
+  'embedding_ms' => 12.0,
+  'retrieval_ms' => 3.0,
+]
+```
+
+An empty result has `'results' => []` and the same timing keys. With the fourth
+argument `TRUE`, an additional `embedding_debug` array contains `model`, `input`
+(the prefixed question) and `response` (`dimensions` and the actual `embedding`
+array). Debug data contains the question and must not be logged by default.
+Freshness, language, publication and current-account view access are checked
+before applying the result limit. Provider failures propagate to callers;
+the indexing lock is released in a `finally` block even on failure.
+
+Regression coverage in `SemanticSearchTest` uses real Drupal fields and isolated
+PostgreSQL tables with synthetic three-dimensional vectors, without external AI:
+
+```sh
+rtk proxy ddev exec vendor/bin/phpunit web/modules/custom/med_search/tests/src/Kernel/SemanticSearchTest.php
+```
+
 At query time, a row whose stored hash no longer matches the topic's current input is ignored until it is reindexed. The same applies to topics that are unpublished, non-English or inaccessible to the user, so stale vectors are never shown.
 
 ### Retrieval
