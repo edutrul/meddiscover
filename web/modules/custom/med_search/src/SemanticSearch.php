@@ -36,6 +36,12 @@ final class SemanticSearch {
 
   private const MED_MAX_RESULTS = 20;
 
+  /**
+   * Indexing lock lifetime in seconds (15 minutes), not an acquisition wait.
+   *
+   * The lock is not renewed; runs must finish within this lifetime to retain
+   * mutual exclusion. See ADR 010 for queue and concurrency limitations.
+   */
   private const MED_INDEX_LOCK_TIMEOUT = 900;
 
   /**
@@ -190,11 +196,16 @@ final class SemanticSearch {
    *   When the supplied topic ID is not positive.
    * @throws \RuntimeException
    *   When another run holds the lock or the embedding provider fails.
+   *
+   * @see docs/architecture/010-embedding-lifecycle.md
    */
   public function indexTopics(?int $topic_id = NULL): array {
     if ($topic_id !== NULL && $topic_id < 1) {
       throw new \InvalidArgumentException('The topic ID must be positive.');
     }
+    // Share one lock across queue workers and manual full/topic indexing runs.
+    // While valid, it avoids duplicate provider calls and competing writes.
+    // Upsert uniqueness alone prevents duplicate rows, not duplicate AI work.
     if (!$this->lock->acquire('med_search_index', self::MED_INDEX_LOCK_TIMEOUT)) {
       throw new \RuntimeException('A topic embedding import is already running.');
     }
@@ -249,6 +260,7 @@ final class SemanticSearch {
       return $counts;
     }
     finally {
+      // Release on success or exception; expiration covers abandoned runs.
       $this->lock->release('med_search_index');
     }
   }

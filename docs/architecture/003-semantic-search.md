@@ -4,6 +4,14 @@
 - Status: Implemented; pending review
 - Approved scope: Phase 03, issue #5. No lexical/hybrid search, RAG, recommendations or analytics.
 
+Current implementation note (2026-12-02): the original provider discussion below
+records the Phase 03 decision. The current implementation uses `AiEmbedder`
+through Drupal AI and the patched Ollama provider. See
+[ADR 010: whole-topic embeddings and queued refresh](010-embedding-lifecycle.md)
+for the current input/chunking decision, node hooks, queue worker, indexing lock
+and limitations, and the [module README](../../web/modules/custom/med_search/README.md)
+for current provider setup. Historical calibration results below are preserved.
+
 ## Context
 
 MVP 1 requires a Drupal form that turns a natural-language query into semantic results from the 24 imported English Health Topics. The PLAN requires PostgreSQL with pgvector inside the Drupal database, exact retrieval (no HNSW/IVFFlat), no separate vector database and no real patient data.
@@ -137,6 +145,9 @@ The form disables form caching, uses POST and keeps results in temporary form st
 - **Hosted embedding APIs** would add credentials, cost and third-party data transfer for no measured benefit on 24 topics.
 - **Approximate indexes** (HNSW/IVFFlat) are out of scope; exact search over 24 rows takes about 1–2 ms.
 - **Solr dense vectors / a separate vector database** violate the single-database requirement.
-- **Chunking** is unnecessary because every topic fits the model context. Revisit it if longer documents are added.
+- **Chunking** was deferred because the approved topic inputs fit the model context.
+  Field concatenation creates one topic document; it does not split text into
+  passages. [ADR 010](010-embedding-lifecycle.md) records the alternatives,
+  tradeoffs and conditions for revisiting this choice.
 
-Search requires a reachable Ollama server with the pinned digest. If the provider is missing or changed, the form shows a generic “temporarily unavailable” message and never falls back to stale or mismatched vectors. Changing the model or input format requires a new digest or `INPUT_VERSION` and a full reindex. Old rows remain until they are explicitly removed.
+Search requires a reachable Ollama server with the pinned digest. If the provider is missing or changed, the form shows a generic “temporarily unavailable” message and never falls back to stale or mismatched vectors. Changing the model or input format requires a new digest or `MED_INPUT_VERSION` and a full reindex. Old rows remain until they are explicitly removed.
