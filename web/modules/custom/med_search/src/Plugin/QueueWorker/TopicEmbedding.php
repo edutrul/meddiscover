@@ -18,6 +18,19 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * provider failures out of the node-save request. Drupal cron discovers this
  * plugin through its queue ID, which matches the hook's queue name.
  *
+ * Example (illustrative node ID and vector):
+ * @code
+ * Saved topic: node 42, title "Example", summary "Details".
+ * Queue item data: 42 (integer; no node text is serialized).
+ * processItem(42) -> indexTopics(42) -> input($current_node).
+ * Document: "search_document: Title: Example\nDescription: \nSummary: Details"
+ * Provider returns a vector, for example [1, 0, 0] in a synthetic test.
+ * Stored row: topic_id = 42, input_text = document, embedding = vector.
+ * @endcode
+ * Actual model dimensions come from configuration. The worker reads current
+ * content, including edits made after enqueueing, when it processes the ID.
+ * If the hash is already current, indexTopics() skips the provider call.
+ *
  * The cron time below is a 30-second queue-processing budget per cron run,
  * not a schedule of every 30 seconds. To process pending items manually:
  * @code
@@ -65,6 +78,7 @@ final class TopicEmbedding extends QueueWorkerBase implements ContainerFactoryPl
       // indexTopics() reloads the current published English topic, builds its
       // input(), checks its hash, then generates/upserts a vector if changed.
       // Already-current or no-longer-eligible topics need no embedding call.
+      // Normalize the mixed QueueWorker payload to indexTopics()'s integer ID.
       $this->search->indexTopics((int) $data);
     }
     catch (\RuntimeException) {

@@ -52,6 +52,8 @@ final class TopicEmbeddingHooks {
       return;
     }
     // Enqueue the integer node ID (for example, 42), not the node or its text.
+    // EntityInterface::id() permits string|int|null. These post-save hooks
+    // receive a saved node; the cast normalizes its ID to our integer payload.
     // This does not generate a vector: Drupal passes this payload as $data to
     // TopicEmbedding::processItem() when cron or Drush processes this queue.
     $this->queue->get('med_topic_embedding')->createItem((int) $node->id());
