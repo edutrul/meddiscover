@@ -100,6 +100,12 @@ A question is input that ends with `?`, starts with a question word (what, why, 
 
 ## Installation
 
+For the reasoning behind one vector per topic and the complete node-save → queue
+→ worker → lock → embedding flow, see
+[ADR 010: whole-topic embeddings and queued refresh](../../../../docs/architecture/010-embedding-lifecycle.md).
+It includes a payload example, cron/manual processing, retries and concurrency
+limits. Field concatenation prepares one topic document; chunking is deferred.
+
 The module is enabled by the exported configuration (`drush site:install --existing-config`); see the repository README. Then:
 
 ```sh
