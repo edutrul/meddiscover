@@ -257,7 +257,7 @@ sequenceDiagram
     end
     Node-->>Editor: Save completes
 
-    Note over Queue,Runner: Later processing; cron budget is 30 seconds per run
+    Note over Queue,Runner: Later processing<br/>Cron budget is 30 seconds per run
     Runner->>Queue: Claim pending item
     Queue-->>Runner: Item whose data is integer 42
     Runner->>Worker: processItem(42)
@@ -276,7 +276,7 @@ sequenceDiagram
             Indexer->>Indexer: No embedding work
         else Eligible topic
             Indexer->>Indexer: input(node), then SHA-256 hash
-            Note over Indexer: Title + description + summary + optional aliases/MeSH<br/>One document and vector per topic; no chunking
+            Note over Indexer: Title + description + summary + optional aliases/MeSH<br/>One document and vector per topic (no chunking)
             Indexer->>DB: Read hash/dimensions for model, slot and input version
             alt Stored embedding already current
                 Indexer->>Indexer: Skip provider call
