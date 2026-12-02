@@ -84,29 +84,59 @@ final class SemanticSearch {
       . "\nDescription: " . self::fieldText($node, 'field_med_description')
       . "\nSummary: " . self::fieldText($node, 'field_med_summary_plain');
     if ($this->configFactory->get('med_search.settings')->get('include_metadata')) {
-      $aliases = [];
-      foreach (['field_med_also_called', 'field_med_see_reference'] as $field) {
-        if (!$node->hasField($field) || $node->get($field)->isEmpty()) {
-          continue;
-        }
-        foreach ($node->get($field) as $item) {
-          if (!$item->isEmpty()) {
-            $aliases[] = $item->get('value')->getValue();
-          }
-        }
-      }
-      $mesh = [];
-      if ($node->hasField('field_med_mesh') && !$node->get('field_med_mesh')->isEmpty()) {
-        foreach ($node->get('field_med_mesh')->referencedEntities() as $term) {
-          $label = self::fieldText($term, 'field_med_descriptor_label');
-          if ($label !== '') {
-            $mesh[] = $label;
-          }
-        }
-      }
-      $text .= "\nAlternative terms: " . implode('; ', $aliases) . "\nMeSH: " . implode('; ', $mesh);
+      $text .= "\nAlternative terms: " . implode('; ', self::alternativeTerms($node))
+        . "\nMeSH: " . implode('; ', self::meshLabels($node));
     }
     return $text;
+  }
+
+  /**
+   * Collect nonempty alternative terms in their original field/item order.
+   *
+   * @param \Drupal\node\NodeInterface $node
+   *   Topic with optional also-called and see-reference fields.
+   *
+   * @return string[]
+   *   For example, ['Alias one', 'Alias two', 'Reference'], or an empty list.
+   */
+  private static function alternativeTerms(NodeInterface $node): array {
+    $aliases = [];
+    foreach (['field_med_also_called', 'field_med_see_reference'] as $field) {
+      if (!$node->hasField($field) || $node->get($field)->isEmpty()) {
+        continue;
+      }
+      foreach ($node->get($field) as $item) {
+        if (!$item->isEmpty()) {
+          $aliases[] = (string) $item->get('value')->getValue();
+        }
+      }
+    }
+    return $aliases;
+  }
+
+  /**
+   * Collect nonempty descriptor labels from the topic's MeSH references.
+   *
+   * @param \Drupal\node\NodeInterface $node
+   *   Topic with an optional MeSH entity-reference field.
+   *
+   * @return string[]
+   *   For example, ['Synthetic MeSH']. Missing fields, dangling references and
+   *   missing/empty labels are omitted; reference order is preserved.
+   */
+  private static function meshLabels(NodeInterface $node): array {
+    if (!$node->hasField('field_med_mesh') || $node->get('field_med_mesh')->isEmpty()) {
+      return [];
+    }
+    $labels = [];
+    /** @var \Drupal\taxonomy\TermInterface $term */
+    foreach ($node->get('field_med_mesh')->referencedEntities() as $term) {
+      $label = self::fieldText($term, 'field_med_descriptor_label');
+      if ($label !== '') {
+        $labels[] = $label;
+      }
+    }
+    return $labels;
   }
 
   /**
