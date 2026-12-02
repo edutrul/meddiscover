@@ -1,6 +1,6 @@
 # med_search UML diagrams
 
-GitHub renders these Mermaid diagrams in the Markdown **Preview** tab. The diagrams cover the request path and its main services. They omit Drupal infrastructure and administrative classes.
+GitHub renders these Mermaid diagrams in the Markdown **Preview** tab. The diagrams cover search requests and the topic-embedding lifecycle, including the Drupal hooks, queue and lock involved in indexing. Unrelated infrastructure and administrative classes are omitted.
 
 ## Index
 
@@ -13,6 +13,7 @@ GitHub renders these Mermaid diagrams in the Markdown **Preview** tab. The diagr
 7. [Search classes](#search-classes)
 8. [Submit a semantic search](#submit-a-semantic-search)
 9. [Retrieve topics with pgvector](#retrieve-topics-with-pgvector)
+10. [Refresh a topic embedding after a node save](#refresh-a-topic-embedding-after-a-node-save)
 
 ## End-to-end example
 
@@ -223,3 +224,97 @@ sequenceDiagram
     R-->>S: Relevant, accessible topics and timings
     S->>S: Format shared search response
 ```
+
+## Refresh a topic embedding after a node save
+
+This sequence follows an illustrative node ID `42`. The first phase runs during
+the save request; the second runs later through Drupal cron or
+`rtk proxy ddev drush queue:run med_topic_embedding`. The queue carries only the
+integer ID. It does not store the node text or generate a vector during saving.
+
+```mermaid
+sequenceDiagram
+    actor Editor
+    participant Node as Drupal node storage
+    participant Hook as TopicEmbeddingHooks
+    participant Queue as med_topic_embedding queue
+    participant Runner as Cron or Drush queue runner
+    participant Worker as TopicEmbedding
+    participant Indexer as SemanticSearch
+    participant Lock as Drupal lock backend
+    participant AI as AiEmbedder / Drupal AI provider
+    participant DB as PostgreSQL + pgvector
+
+    Editor->>Node: Save node 42 (insert or update)
+    Node->>Hook: queueEmbedding(node)
+    Hook->>Hook: Check published English topic and default revision
+    alt Ineligible or previously published input unchanged
+        Hook-->>Node: Return without enqueueing
+    else New, newly published or changed input
+        Hook->>Queue: createItem(42)
+        Queue-->>Hook: Queue item ID
+        Hook-->>Node: Return without calling AI
+    end
+    Node-->>Editor: Save completes
+
+    Note over Queue,Runner: Later processing; cron budget is 30 seconds per run
+    Runner->>Queue: Claim pending item
+    Queue-->>Runner: Item whose data is integer 42
+    Runner->>Worker: processItem(42)
+    Worker->>Indexer: indexTopics(42)
+    Indexer->>Lock: acquire(med_search_index, 900 seconds)
+    alt Lock unavailable
+        Lock-->>Indexer: false
+        Indexer-->>Worker: RuntimeException
+        Worker-->>Runner: SuspendQueueException
+        Runner->>Queue: Release item for later retry
+        Note over Runner,Queue: Cron stops this queue for the current pass
+    else Lock acquired
+        Lock-->>Indexer: true
+        Indexer->>Node: Load current published English topic 42
+        alt Topic deleted or no longer eligible
+            Indexer->>Indexer: No embedding work
+        else Eligible topic
+            Indexer->>Indexer: input(node), then SHA-256 hash
+            Note over Indexer: Title + description + summary + optional aliases/MeSH<br/>One document and vector per topic; no chunking
+            Indexer->>DB: Read hash/dimensions for model, slot and input version
+            alt Stored embedding already current
+                Indexer->>Indexer: Skip provider call
+            else Embedding missing or changed
+                Indexer->>AI: verifyModel(), then embed(full document)
+                alt Provider succeeds
+                    AI-->>Indexer: Validated vector
+                    Indexer->>DB: Atomic upsert of text, hash, vector and metadata
+                else Provider raises RuntimeException
+                    AI-->>Indexer: Failure
+                    Note over Indexer,DB: No replacement vector is written
+                end
+            end
+        end
+        Indexer->>Lock: release(med_search_index) in finally
+        alt Indexing succeeded or had nothing to do
+            Indexer-->>Worker: Generated/skipped counts
+            Worker-->>Runner: Successful return
+            Runner->>Queue: Delete completed item
+        else Indexing raised RuntimeException
+            Indexer-->>Worker: Propagate failure after releasing lock
+            Worker-->>Runner: SuspendQueueException
+            Runner->>Queue: Release item for later retry
+        end
+    end
+```
+
+The `900` seconds is the shared indexing lock's expiration, not an acquisition
+wait. Queue and manual indexing share that lock while it is valid. It is released
+in `finally` and is not renewed. The 30-second cron budget and queue-item lease
+are separate from the indexing lock; neither is a hard limit on an AI call.
+Concurrent node edits are allowed. Query-time input hashes reject stale vectors
+until refresh completes, and repeated queue items can skip already-current work.
+
+Navigate the implementation:
+
+- [TopicEmbeddingHooks::queueEmbedding()](../../web/modules/custom/med_search/src/Hook/TopicEmbeddingHooks.php): eligibility, unchanged-input check and queue payload.
+- [TopicEmbedding::processItem()](../../web/modules/custom/med_search/src/Plugin/QueueWorker/TopicEmbedding.php): worker entry point and runtime-failure suspension.
+- [SemanticSearch::indexTopics() and input()](../../web/modules/custom/med_search/src/SemanticSearch.php): lock, current content, input/hash, provider call and upsert.
+- [AiEmbedder](../../web/modules/custom/med_search/src/AiEmbedder.php): provider integration and vector validation.
+- [ADR 010](010-embedding-lifecycle.md): whole-topic versus chunking rationale, concurrency limits and existing regression-test coverage.

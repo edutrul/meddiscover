@@ -59,31 +59,11 @@ The node save stores content first. Embedding generation is a separate operation
 because provider requests can be slow or fail. This keeps provider latency and
 availability out of the save request, at the cost of delayed search freshness.
 
-```mermaid
-sequenceDiagram
-    participant Editor
-    participant Hook as TopicEmbeddingHooks
-    participant Queue as med_topic_embedding queue
-    participant Worker as TopicEmbedding worker
-    participant Indexer as SemanticSearch
-    participant Provider as AI embeddings provider
-    participant DB as pgvector storage
-    Editor->>Hook: Save node (insert/update)
-    Hook->>Queue: createItem(integer node ID)
-    Note over Queue,Worker: Later: Drupal cron or Drush queue:run
-    Queue->>Worker: processItem(item data)
-    Worker->>Indexer: indexTopics(node ID)
-    Indexer->>Indexer: Acquire shared lock; load eligible node; build input/hash
-    alt Stored hash/dimensions are current for model and input version
-        Indexer-->>Worker: Skip provider call
-    else Embedding missing or changed
-        Indexer->>Provider: Verify model and embed full input
-        Provider-->>Indexer: Validated vector
-        Indexer->>DB: Atomic upsert of vector, text and metadata
-    end
-    Indexer->>Indexer: Release lock in finally
-    Worker-->>Queue: Return successfully; runner deletes item
-```
+See the canonical [node-save and embedding-refresh sequence diagram](search-uml.md#refresh-a-topic-embedding-after-a-node-save)
+in the project's UML collection. It shows the save request, deferred processing,
+lock contention, unchanged-input skip, provider success/failure and queue retry
+paths, with direct links to the implementation classes.
+
 
 1. [`TopicEmbeddingHooks::queueEmbedding()`](../../web/modules/custom/med_search/src/Hook/TopicEmbeddingHooks.php)
    implements `hook_node_insert` and `hook_node_update` through Drupal attributes.
