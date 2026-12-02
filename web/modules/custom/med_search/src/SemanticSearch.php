@@ -271,6 +271,7 @@ final class SemanticSearch {
       if ((float) $row->similarity < $threshold) {
         continue;
       }
+      /** @var \Drupal\node\NodeInterface|null $node */
       $node = $storage->load($row->topic_id);
       if (!$node || $node->bundle() !== self::MED_TOPIC_BUNDLE || !$node->isPublished()
         || $node->language()->getId() !== self::MED_CORPUS_LANGCODE || !$node->access('view', $this->currentUser)
