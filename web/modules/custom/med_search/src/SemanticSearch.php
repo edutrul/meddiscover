@@ -39,6 +39,15 @@ final class SemanticSearch {
   private const MED_INDEX_LOCK_TIMEOUT = 900;
 
   /**
+   * Nanoseconds per millisecond: 1e6 means 1,000,000.
+   *
+   * hrtime(TRUE) returns nanoseconds.
+   * Divide elapsed nanoseconds by this value to report milliseconds.
+   * For example, 2,500,000 ns / 1,000,000 = 2.5 ms.
+   */
+  private const MED_NANOSECONDS_PER_MILLISECOND = 1_000_000;
+
+  /**
    * Construct the indexer/retriever with Drupal storage and provider services.
    *
    * @param \Drupal\Core\Database\Connection $db
@@ -288,7 +297,7 @@ final class SemanticSearch {
     }
     $start = hrtime(TRUE);
     $vector = $this->embedder->embedQuery($query);
-    $embedding_ms = (hrtime(TRUE) - $start) / 1e6;
+    $embedding_ms = (hrtime(TRUE) - $start) / self::MED_NANOSECONDS_PER_MILLISECOND;
     $start = hrtime(TRUE);
     // Filter freshness/access before limiting the exact ranking, so stale rows
     // cannot hide valid lower-ranked topics.
@@ -325,7 +334,7 @@ final class SemanticSearch {
     $response = [
       'results' => $results,
       'embedding_ms' => $embedding_ms,
-      'retrieval_ms' => (hrtime(TRUE) - $start) / 1e6,
+      'retrieval_ms' => (hrtime(TRUE) - $start) / self::MED_NANOSECONDS_PER_MILLISECOND,
     ];
     if ($includeEmbedding) {
       $response['embedding_debug'] = [
