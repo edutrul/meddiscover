@@ -41,7 +41,7 @@ final class SemanticSearch {
   /**
    * Nanoseconds per millisecond: 1e6 means 1,000,000.
    *
-   * hrtime(TRUE) returns nanoseconds.
+   * The hrtime(TRUE) function returns nanoseconds.
    * Divide elapsed nanoseconds by this value to report milliseconds.
    * For example, 2,500,000 ns / 1,000,000 = 2.5 ms.
    */
