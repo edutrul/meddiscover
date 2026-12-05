@@ -6,7 +6,7 @@ medDiscover's RAG pipeline is plain Drupal services: no LangChain, no LangGraph.
 |---|---|---|---|
 | 1. Persistence and observability | #116 | Opt-in, redacted storage of every run: routing, retrieved topics with scores and original positions, answer, model, settings, latency, tokens, cost, errors | Done |
 | 2. Human review | #117 | Admin dashboard: 0–3 relevance grades, drag-and-drop human ranking, approve/reject/correct, comments, export | Done |
-| 3. Evaluation | #118 | P@K, R@K, MRR, NDCG@K, Hit Rate@K; LLM-judge generation metrics; operational metrics; frozen baseline | Planned |
+| 3. Evaluation | #118 | P@K, R@K, MRR, NDCG@K, Hit Rate@K; LLM-judge generation metrics; operational metrics; frozen baseline | Done |
 | 4. Reranking | #119 | Optional reranker behind a settings toggle, compared with the baseline and human rankings | Planned |
 | 5. Guardrails | #120 | Evidence sufficiency, review routing, injection tests; never a diagnosis | Planned |
 
@@ -61,3 +61,7 @@ The first embedding call includes model loading, which explains the 3.9 s embedd
 These human labels are the ground truth for stage 3 (NDCG@K needs graded relevance) and the comparison target for stage 4 (does reranking move closer to the human order?).
 
 Example from a local review on 2026-12-05: "What causes asthma attacks?" retrieved Allergy (1), Anaphylaxis (2) and Hay Fever (3), because the 24-topic corpus has no asthma topic. The reviewer ranked Hay Fever first (grade 2), Anaphylaxis second (grade 3, kept second on purpose for the test) and Allergy last (grade 1). The stored rows keep the retriever order intact next to the human one.
+
+## 3. Evaluation
+
+See [rag-evaluation.md](../evaluation/rag-evaluation.md). Baseline on 2026-12-05: semantic MRR@5 0.900, NDCG@5 0.884, Hit@3 0.920; Ask expected behavior 31/31, citation precision 0.867, lexical support 0.947; generation p50 15.0 s. The local LLM judge saturated at 1.0, so the deterministic metrics and human grades carry the signal.

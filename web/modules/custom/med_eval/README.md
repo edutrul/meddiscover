@@ -58,6 +58,13 @@ The review page shows the redacted query, route, outcome, model, tokens, latency
 
 Log in locally with `ddev drush uli`, then open `/admin/reports/med-eval?status=pending`. The permission is "Review medDiscover search runs".
 
+## Metrics
+
+- `Metrics`: P@K, R@K, MRR, NDCG@K (graded), Hit@K, mean and percentiles.
+- `LlmJudge`: answer relevance, faithfulness and context relevance with the local model and the versioned rubric `judge-v1`.
+- `EvalReport` and `/admin/reports/med-eval/metrics`: each stored ranking (retriever, displayed, human) scored against reviewer grades, plus operational metrics.
+- `scripts/evaluation/rag_eval.php`: offline evaluation against query sets with a frozen baseline. See `docs/evaluation/rag-evaluation.md`.
+
 ## Privacy
 
 The repository default is still "no query text stored". Enabling this module's storage is an explicit evaluation decision:

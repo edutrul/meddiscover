@@ -121,6 +121,29 @@ final class ReviewStorageTest extends KernelTestBase {
   }
 
   /**
+   * Metrics score every ranking of the run against the human grades.
+   */
+  public function testHumanLabeledMetrics(): void {
+    $this->container->get('med_eval.review_storage')->saveReview($this->rid, 'approved', [
+      '102' => ['grade' => '3', 'position' => 0],
+      '101' => ['grade' => '1', 'position' => 1],
+      '103' => ['grade' => '0', 'position' => 2],
+    ], '', '', 1);
+    $report = $this->container->get('med_eval.report');
+    $labeled = $report->humanLabeled();
+    $this->assertSame(1, $labeled['runs']);
+    // Retriever order 101, 102, 103: the only relevant topic is second.
+    $this->assertSame(0.5, $labeled['rankings']['retriever']['mrr@5']);
+    $this->assertSame(0.0, $labeled['rankings']['retriever']['hit@1']);
+    $this->assertSame(1.0, $labeled['rankings']['human']['ndcg@3']);
+    $this->assertLessThan(1.0, $labeled['rankings']['retriever']['ndcg@3']);
+    $ops = $report->operational(0);
+    $this->assertSame(1, $ops['all']['runs']);
+    $this->assertSame(['answered' => 1], $ops['outcomes']);
+    $this->assertSame(1.0, $ops['approval_rate']);
+  }
+
+  /**
    * Exports carry topics and judgments; CSV cells cannot run formulas.
    */
   public function testExport(): void {

@@ -33,3 +33,12 @@ med_eval.export:
     format: 'json|csv'
   options:
     no_cache: TRUE
+med_eval.metrics:
+  path: '/admin/reports/med-eval/metrics'
+  defaults:
+    _controller: '\Drupal\med_eval\Controller\MetricsController::report'
+    _title: 'medDiscover RAG metrics'
+  requirements:
+    _permission: 'review med eval runs'
+  options:
+    no_cache: TRUE
