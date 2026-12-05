@@ -3,3 +3,8 @@ med_eval.settings:
   description: 'Opt in to redacted run storage and set retention and token prices.'
   parent: system.admin_config_search
   route_name: med_eval.settings
+med_eval.runs:
+  title: 'medDiscover RAG runs'
+  description: 'Review stored search runs: topic relevance, human ranking and answers.'
+  parent: system.admin_reports
+  route_name: med_eval.runs

@@ -1,0 +1,8 @@
+.med-eval-filters ul { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; list-style: none; }
+.med-eval-filters li { margin: 0; }
+.med-eval-filter.is-active { font-weight: 700; text-decoration: none; }
+.med-eval-status { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 1rem; font-size: 0.85em; background: #e6e6e6; }
+.med-eval-status--approved { background: #d7f0dd; }
+.med-eval-status--rejected { background: #f8d7da; }
+.med-eval-status--corrected { background: #fff0c2; }
+.med-eval-summary td:first-child { width: 12rem; font-weight: 600; }

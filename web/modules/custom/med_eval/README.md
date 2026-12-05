@@ -39,6 +39,25 @@ Opt-in, redacted storage of search runs. It is the data layer for human review, 
 
 Original positions are never overwritten. Later stages store their own ranking next to them.
 
+## Human review dashboard
+
+| Path | Purpose |
+|---|---|
+| `/admin/reports/med-eval` | Run history, newest first. Filters: review status (pending, approved, rejected, corrected) and `?strategy=`. Shows route, outcome, latency, tokens and review state |
+| `/admin/reports/med-eval/run/{run_id}` | Review one run (see below) |
+| `/admin/reports/med-eval/export/json` · `/export/csv` | Runs with topics and judgments; `?status=` filter. CSV cells that start with `=`, `+`, `-` or `@` are prefixed with `'` |
+
+The review page shows the redacted query, route, outcome, model, tokens, latency by stage and the settings snapshot, then:
+
+- **Retrieved topics** with score, retriever position, displayed position, and whether each was a source or cited.
+- **Relevance grade** per topic: 0 Irrelevant, 1 Slightly relevant, 2 Relevant, 3 Highly relevant.
+- **Human ranking:** drag rows into the ideal order (core `tabledrag`, no extra JavaScript framework; "Show row weights" works without a mouse).
+- **Verdict:** approve, reject, or correct with a corrected answer, plus a reviewer comment.
+
+`ReviewStorage` writes judgments to their own columns (`human_grade`, `human_position`, `review_status`, `corrected_answer`, `review_comment`, `reviewer_uid`, `reviewed`). `original_position` and `position` never change. Feedback is not used to train or tune anything.
+
+Log in locally with `ddev drush uli`, then open `/admin/reports/med-eval?status=pending`. The permission is "Review medDiscover search runs".
+
 ## Privacy
 
 The repository default is still "no query text stored". Enabling this module's storage is an explicit evaluation decision:
@@ -78,6 +97,7 @@ ddev exec vendor/bin/phpunit web/modules/custom/med_eval
 ```
 
 - `Unit\PiiRedactorTest`: redaction and preserved clinical wording.
+- `Kernel\ReviewStorageTest`: judgments kept apart from the retriever ranking, numeric topic IDs, validation before any write, export and CSV formula neutralization.
 - `Kernel\RunRecorderTest`: off by default, redacted storage through the event, original vs displayed positions, sources and citations, tokens and cost, failure class, retention.
 
 ## Maintainers

@@ -13,3 +13,7 @@ services:
   logger.channel.med_eval:
     parent: logger.channel_base
     arguments: ['med_eval']
+  med_eval.review_storage:
+    class: Drupal\med_eval\ReviewStorage
+    arguments: ['@database', '@datetime.time']
+  Drupal\med_eval\ReviewStorage: '@med_eval.review_storage'

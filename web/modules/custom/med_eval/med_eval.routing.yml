@@ -5,3 +5,31 @@ med_eval.settings:
     _title: 'medDiscover RAG evaluation settings'
   requirements:
     _permission: 'administer med eval'
+med_eval.runs:
+  path: '/admin/reports/med-eval'
+  defaults:
+    _controller: '\Drupal\med_eval\Controller\RunListController::list'
+    _title: 'medDiscover RAG runs'
+  requirements:
+    _permission: 'review med eval runs'
+  options:
+    no_cache: TRUE
+med_eval.review:
+  path: '/admin/reports/med-eval/run/{run_id}'
+  defaults:
+    _form: '\Drupal\med_eval\Form\RunReviewForm'
+    _title_callback: '\Drupal\med_eval\Form\RunReviewForm::title'
+  requirements:
+    _permission: 'review med eval runs'
+    run_id: '[0-9a-f-]{36}'
+  options:
+    no_cache: TRUE
+med_eval.export:
+  path: '/admin/reports/med-eval/export/{format}'
+  defaults:
+    _controller: '\Drupal\med_eval\Controller\RunListController::export'
+  requirements:
+    _permission: 'review med eval runs'
+    format: 'json|csv'
+  options:
+    no_cache: TRUE
