@@ -1,0 +1,15 @@
+services:
+  med_eval.redactor:
+    class: Drupal\med_eval\PiiRedactor
+  med_eval.recorder:
+    class: Drupal\med_eval\RunRecorder
+    arguments: ['@database', '@config.factory', '@datetime.time', '@uuid', '@med_eval.redactor']
+  Drupal\med_eval\RunRecorder: '@med_eval.recorder'
+  med_eval.trace_subscriber:
+    class: Drupal\med_eval\EventSubscriber\SearchTraceSubscriber
+    arguments: ['@med_eval.recorder', '@logger.channel.med_eval']
+    tags:
+      - { name: event_subscriber }
+  logger.channel.med_eval:
+    parent: logger.channel_base
+    arguments: ['med_eval']

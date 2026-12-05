@@ -1,0 +1,8 @@
+name: medDiscover RAG Evaluation
+type: module
+description: Opt-in, redacted persistence of search runs for RAG evaluation, human review and baselines. Off by default.
+package: medDiscover
+core_version_requirement: ^11
+configure: med_eval.settings
+dependencies:
+  - med_search:med_search

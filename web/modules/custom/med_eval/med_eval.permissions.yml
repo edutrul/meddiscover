@@ -1,0 +1,7 @@
+review med eval runs:
+  title: 'Review medDiscover search runs'
+  description: 'View stored, redacted search runs and record human relevance judgments.'
+  restrict access: true
+administer med eval:
+  title: 'Administer medDiscover RAG evaluation'
+  restrict access: true

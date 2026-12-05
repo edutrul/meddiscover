@@ -1,0 +1,6 @@
+_core:
+  default_config_hash: 15fHi4z0AxYTOs-HuOawUOVuNAgML__3Zobbq7frMx8
+enabled: false
+retention_days: 30
+cost_per_1k_input: 0.0
+cost_per_1k_output: 0.0

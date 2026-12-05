@@ -151,6 +151,7 @@ Create the following milestones:
 | Phase 09 | UI/UX Enhancement |
 | Phase 10 | External Search Providers |
 | Phase 11 | Delivery |
+| Phase 12 | RAG Evaluation & Optimization |
 
 Phase 00 has already been completed locally. Record the existing deliverables before closing its milestone.
 
@@ -1719,6 +1720,38 @@ Clearly distinguish implemented functionality from future enhancements.
 - [ ] Known limitations documented.
 - [ ] Loom demonstration recorded.
 - [ ] Public repository contains no credentials or unauthorized data.
+
+---
+
+# Phase 12 — RAG Evaluation & Optimization
+
+Approved by the owner on 2026-12-05. Milestone: "Phase 12 — RAG Evaluation & Optimization". One issue, branch and pull request per stage. Details and results: [docs/rag/README.md](docs/rag/README.md).
+
+## Constraints
+
+- Keep the current stack. No LangChain or LangGraph.
+- Do not change hybrid search, the homepage router or semantic retrieval behavior.
+- Run storage is opt-in, redacted and retention-limited. Never store unredacted queries, user IDs or IP addresses.
+- No learning from human feedback in this phase.
+- Report real numbers only.
+
+## Stages
+
+| Stage | Issue | Scope |
+|---|---|---|
+| 12.1 Persistence and observability | #116 | `med_eval` module: runs, retrieved topics with scores and original positions, answer, model, settings snapshot, latency, tokens, cost, errors |
+| 12.2 Human review | #117 | Dashboard: relevance grades 0–3, drag-and-drop human ranking, approve/reject/correct, comments, pending filter, JSON/CSV export |
+| 12.3 Evaluation | #118 | P@K, R@K, MRR, NDCG@K, Hit Rate@K, generation and operational metrics, frozen baseline |
+| 12.4 Reranking | #119 | Optional reranker behind a settings toggle; compared with the baseline and human rankings |
+| 12.5 Guardrails | #120 | Evidence sufficiency, human-review routing, injection tests; no diagnoses |
+
+## Acceptance Criteria
+
+- [ ] Runs are stored only when enabled, with PII redaction and retention.
+- [ ] Original, reranked and human rankings are stored separately.
+- [ ] Baseline metrics are frozen before reranking.
+- [ ] Reranking is optional and measured against the baseline.
+- [ ] Guardrails abstain or route to review instead of guessing.
 
 ---
 

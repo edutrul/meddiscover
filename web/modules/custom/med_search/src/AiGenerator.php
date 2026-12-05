@@ -19,7 +19,7 @@ use Psr\Log\LoggerAwareTrait;
  * required; anything else is a generic failure that never contains the
  * prompt.
  */
-final class AiGenerator implements GeneratorInterface, LoggerAwareInterface {
+final class AiGenerator implements GeneratorInterface, UsageReportingInterface, LoggerAwareInterface {
 
   use LoggerAwareTrait;
 
@@ -27,6 +27,11 @@ final class AiGenerator implements GeneratorInterface, LoggerAwareInterface {
    * The AI module operation type used for answers.
    */
   public const MED_OPERATION = 'chat_with_structured_response';
+
+  /**
+   * Token usage of the last call, as reported by the provider.
+   */
+  private array $usage = ['input' => NULL, 'output' => NULL, 'total' => NULL];
 
   public function __construct(
     private AiProviderPluginManager $providers,
@@ -38,6 +43,13 @@ final class AiGenerator implements GeneratorInterface, LoggerAwareInterface {
    */
   public function modelId(): string {
     return (string) ($this->providers->getDefaultProviderForOperationType(self::MED_OPERATION)['model_id'] ?? '');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function lastUsage(): array {
+    return $this->usage;
   }
 
   /**
@@ -56,6 +68,7 @@ final class AiGenerator implements GeneratorInterface, LoggerAwareInterface {
       throw new \RuntimeException('No default structured chat provider is configured.');
     }
     $config = $this->configFactory->get('med_search.settings');
+    $this->usage = ['input' => NULL, 'output' => NULL, 'total' => NULL];
     try {
       $provider = $this->providers->createInstance($defaults['provider_id']);
       if ($defaults['provider_id'] === 'ollama') {
@@ -75,6 +88,11 @@ final class AiGenerator implements GeneratorInterface, LoggerAwareInterface {
         'schema' => $schema,
       ]);
       $output = $provider->chat($input, $defaults['model_id'], ['med_search']);
+      $this->usage = [
+        'input' => $output->getInputTokenUsage(),
+        'output' => $output->getOutputTokenUsage(),
+        'total' => $output->getTotalTokenUsage(),
+      ];
       // Drupal 11 renders web requests inside a Fiber, where the AI module
       // consumes a stream and rebuilds the message: the raw output is then a
       // stream object. A truncated answer still fails below, as invalid JSON.

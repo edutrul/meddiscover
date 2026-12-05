@@ -71,7 +71,11 @@ TXT;
    * Service factory with the three retrieval strategies.
    */
   public static function create(SearchStrategyInterface $semantic, SearchStrategyInterface $lexical, SearchStrategyInterface $hybrid, GeneratorInterface $generator, UrgencyDetector $urgency, ConfigFactoryInterface $config_factory): static {
-    return new static(['semantic' => $semantic, 'lexical' => $lexical, 'hybrid' => $hybrid], $generator, $urgency, $config_factory);
+    return new static([
+      'semantic' => $semantic,
+      'lexical' => $lexical,
+      'hybrid' => $hybrid,
+    ], $generator, $urgency, $config_factory);
   }
 
   /**
@@ -154,16 +158,21 @@ TXT;
     catch (\Throwable) {
       $timings['generation_ms'] = (hrtime(TRUE) - $start) / 1e6;
       $notices[] = $this->t('An answer could not be generated right now. The matching topics are listed below.');
-      return $this->response(['status' => 'unavailable'], $results, $timings, $notices);
+      return $this->response(['status' => 'unavailable'], $results, $timings, $notices) + ['generation' => $this->generationMeta()];
     }
     $timings['generation_ms'] = (hrtime(TRUE) - $start) / 1e6;
 
     // 5. Verification.
     $answer = self::verify($output, $sources, (int) $config->get('rag_source_chars'));
+    $retrieved_order = array_column($results, 'id');
     $cited = array_unique(array_merge(...array_column($answer['statements'] ?? [], 'citations') ?: [[]]));
     // Cited topics first, then the other retrieved topics in rank order.
     usort($results, fn($a, $b) => [!in_array($a['id'], $cited, TRUE)] <=> [!in_array($b['id'], $cited, TRUE)]);
     $response = $this->response($answer, $results, $timings, $notices);
+    $response['generation'] = $this->generationMeta() + [
+      'retrieved_order' => $retrieved_order,
+      'sources' => array_map(fn($source) => $source['id'], $sources),
+    ];
     if ($includePrompt) {
       $response['generation_debug'] = [
         'model' => $this->generator->modelId(),
@@ -332,6 +341,20 @@ TXT;
       throw new \RuntimeException('The configured retrieval strategy is unavailable.');
     }
     return $this->retrievers[$id];
+  }
+
+  /**
+   * Model and provider-reported token usage of the last generation.
+   */
+  private function generationMeta(): array {
+    return [
+      'model' => $this->generator->modelId(),
+      'usage' => $this->generator instanceof UsageReportingInterface ? $this->generator->lastUsage() : [
+        'input' => NULL,
+        'output' => NULL,
+        'total' => NULL,
+      ],
+    ];
   }
 
   /**

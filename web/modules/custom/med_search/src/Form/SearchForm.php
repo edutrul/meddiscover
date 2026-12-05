@@ -8,6 +8,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\Url;
 use Drupal\med_search\Event\SearchCompletedEvent;
+use Drupal\med_search\Event\SearchTraceEvent;
 use Drupal\med_search\HomepageRouter;
 use Drupal\med_search\Render\SearchDebugPanel;
 use Drupal\med_search\Render\SearchLinks;
@@ -423,6 +424,13 @@ final class SearchForm extends FormBase {
       $response['answer']['status'] ?? NULL,
       $timings,
     ), SearchCompletedEvent::MED_NAME);
+    $this->eventDispatcher->dispatch(new SearchTraceEvent(
+      trim((string) $form_state->getValue('query')),
+      $strategy->id(),
+      (string) $form_state->getTemporaryValue('med_route'),
+      $response,
+      $timings,
+    ), SearchTraceEvent::MED_NAME);
   }
 
   /**
@@ -466,18 +474,22 @@ final class SearchForm extends FormBase {
     $strategy = $this->strategies->get($form_state->get('med_strategy_id'));
     // Homepage: topic phrases get a Hybrid list. Questions keep the
     // conversational strategy, and urgent wording keeps its fixed response.
-    if ($form_state->get('med_automatic') && $this->router->route($query) === HomepageRouter::MED_HYBRID) {
+    $route = $form_state->get('med_automatic') ? $this->router->route($query) : 'manual';
+    if ($route === HomepageRouter::MED_HYBRID) {
       $strategy = $this->strategies->get('hybrid');
     }
+    $form_state->setTemporaryValue('med_route', $route);
     $form_state->setTemporaryValue('med_strategy', $strategy);
     $start = hrtime(TRUE);
     try {
       $form_state->setTemporaryValue('med_response', $strategy->search($query));
       $form_state->setTemporaryValue('med_search_ms', (hrtime(TRUE) - $start) / 1e6);
     }
-    catch (\Throwable) {
+    catch (\Throwable $e) {
       $form_state->setTemporaryValue('med_error', TRUE);
-      $this->eventDispatcher->dispatch(new SearchCompletedEvent($strategy->id(), 0, TRUE, NULL, ['total' => (hrtime(TRUE) - $start) / 1e6]), SearchCompletedEvent::MED_NAME);
+      $timings = ['total' => (hrtime(TRUE) - $start) / 1e6];
+      $this->eventDispatcher->dispatch(new SearchCompletedEvent($strategy->id(), 0, TRUE, NULL, $timings), SearchCompletedEvent::MED_NAME);
+      $this->eventDispatcher->dispatch(new SearchTraceEvent($query, $strategy->id(), $route, NULL, $timings, $e::class), SearchTraceEvent::MED_NAME);
     }
     // Only temporary state holds results; raw query text is never logged.
     $form_state->disableCache();

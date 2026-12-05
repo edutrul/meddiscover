@@ -1,0 +1,7 @@
+med_eval.settings:
+  path: '/admin/config/search/med-eval'
+  defaults:
+    _form: '\Drupal\med_eval\Form\EvalSettingsForm'
+    _title: 'medDiscover RAG evaluation settings'
+  requirements:
+    _permission: 'administer med eval'
