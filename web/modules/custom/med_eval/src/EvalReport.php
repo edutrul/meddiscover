@@ -18,6 +18,7 @@ final class EvalReport {
    */
   public const RANKINGS = [
     'retriever' => 'original_position',
+    'reranked' => 'rerank_position',
     'displayed' => 'position',
     'human' => 'human_position',
   ];

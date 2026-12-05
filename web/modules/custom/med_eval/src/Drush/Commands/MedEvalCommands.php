@@ -79,6 +79,7 @@ final class MedEvalCommands extends DrushCommands {
       'total' => $total,
       'embedding' => $t['embedding_ms'] ?? NULL,
       'retrieval' => ($t['semantic_ms'] ?? 0) + ($t['lexical_ms'] ?? 0) + ($t['fusion_ms'] ?? 0) ?: NULL,
+      'rerank' => $t['rerank_ms'] ?? NULL,
       'generation' => $t['generation_ms'] ?? NULL,
     ], fn($v) => $v !== NULL);
   }

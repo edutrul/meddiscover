@@ -18,6 +18,10 @@ services:
     arguments: ['@ai.provider', '@config.factory']
     calls: [[setLogger, ['@logger.channel.med_search']]]
   Drupal\med_search\GeneratorInterface: '@med_search.generator'
+  med_search.reranker:
+    class: Drupal\med_search\Rerank\LlmReranker
+    arguments: ['@med_search.generator']
+  Drupal\med_search\Rerank\RerankerInterface: '@med_search.reranker'
   Drupal\med_search\EmbedderInterface: '@med_search.embedder'
   med_search.urgency:
     class: Drupal\med_search\UrgencyDetector
@@ -73,6 +77,6 @@ services:
   med_search.strategy.conversational:
     class: Drupal\med_search\ConversationalSearch
     factory: ['Drupal\med_search\ConversationalSearch', 'create']
-    arguments: ['@med_search.strategy.semantic', '@med_search.strategy.lexical', '@med_search.strategy.hybrid', '@med_search.generator', '@med_search.urgency', '@config.factory']
+    arguments: ['@med_search.strategy.semantic', '@med_search.strategy.lexical', '@med_search.strategy.hybrid', '@med_search.generator', '@med_search.urgency', '@config.factory', '@med_search.reranker']
     calls: [[setStringTranslation, ['@string_translation']]]
     tags: [{ name: med_search.strategy }]

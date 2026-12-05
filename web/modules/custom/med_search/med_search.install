@@ -80,3 +80,13 @@ function med_search_update_11001(): string {
   $settings->save();
   return (string) t('Providers and models now come from the Drupal AI module.');
 }
+
+/**
+ * Add the reranking toggle, off by default.
+ */
+function med_search_update_11002(): void {
+  $config = \Drupal::configFactory()->getEditable('med_search.settings');
+  if ($config->get('rerank_enabled') === NULL) {
+    $config->set('rerank_enabled', FALSE)->save(TRUE);
+  }
+}

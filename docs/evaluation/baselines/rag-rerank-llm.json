@@ -1,0 +1,1342 @@
+{
+    "label": "rerank-llm-2026-12-05",
+    "created": "2026-12-05T22:40:33+00:00",
+    "model": "gemma3:12b",
+    "judge": "judge-v1",
+    "config": {
+        "result_limit": 5,
+        "threshold": 0.62,
+        "lexical_min_match": "2<75%",
+        "hybrid_depth": 20,
+        "hybrid_rrf_k": 60,
+        "rag_strategy": "semantic",
+        "rag_sources": 3,
+        "rag_source_chars": 2500,
+        "generation_max_tokens": 800,
+        "model_digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+        "generation_model_digest": "b92b218582c521ba287f38f1d6057dcd3c6cbff036f13cac97b5d861f5e58ec3",
+        "rerank_enabled": true,
+        "system_prompt_sha1": "813a6ade1f6d"
+    },
+    "retrieval": {
+        "queries": "docs/evaluation/phase-08-holdout-queries.json",
+        "strategies": {
+            "semantic": {
+                "queries": 25,
+                "p@1": 0.88,
+                "r@1": 0.74,
+                "hit@1": 0.88,
+                "ndcg@1": 0.88,
+                "p@3": 0.373,
+                "r@3": 0.847,
+                "hit@3": 0.92,
+                "ndcg@3": 0.855,
+                "p@5": 0.248,
+                "r@5": 0.9,
+                "hit@5": 0.92,
+                "ndcg@5": 0.884,
+                "mrr@5": 0.9,
+                "per_query": {
+                    "holdout-exact-01": {
+                        "top": [
+                            "1250",
+                            "23",
+                            "304",
+                            "284",
+                            "417"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-02": {
+                        "top": [
+                            "273",
+                            "3157"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-03": {
+                        "top": [
+                            "1256",
+                            "24",
+                            "4746",
+                            "6257"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-04": {
+                        "top": [
+                            "6121",
+                            "4",
+                            "6308",
+                            "5784",
+                            "6661"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-05": {
+                        "top": [
+                            "5673",
+                            "304"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-06": {
+                        "top": [
+                            "284"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-01": {
+                        "top": [
+                            "284"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-02": {
+                        "top": [
+                            "6308"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-03": {
+                        "top": [
+                            "157"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-04": {
+                        "top": [
+                            "4746",
+                            "24",
+                            "1256",
+                            "6257"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-05": {
+                        "top": [
+                            "4",
+                            "5784",
+                            "6661",
+                            "5930",
+                            "6121"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-06": {
+                        "top": [
+                            "3924",
+                            "304",
+                            "1250"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-07": {
+                        "top": [
+                            "486",
+                            "1433"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-ambiguous-01": {
+                        "top": [
+                            "4",
+                            "6121",
+                            "5784",
+                            "5930",
+                            "6661"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-ambiguous-02": {
+                        "top": [
+                            "24",
+                            "4746",
+                            "6257",
+                            "1256"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-ambiguous-03": {
+                        "top": [
+                            "273",
+                            "3157"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-ambiguous-04": {
+                        "top": [
+                            "1250",
+                            "23"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-01": {
+                        "top": [
+                            "157"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-02": {
+                        "top": [
+                            "4746"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-03": {
+                        "top": [],
+                        "rr": 0
+                    },
+                    "holdout-paraphrase-04": {
+                        "top": [
+                            "3157"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-05": {
+                        "top": [
+                            "1433"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-06": {
+                        "top": [
+                            "192"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-07": {
+                        "top": [
+                            "5784",
+                            "6121",
+                            "4",
+                            "5930",
+                            "6661"
+                        ],
+                        "rr": 0.5
+                    },
+                    "holdout-paraphrase-08": {
+                        "top": [
+                            "304"
+                        ],
+                        "rr": 0
+                    }
+                }
+            },
+            "lexical": {
+                "queries": 25,
+                "p@1": 0.56,
+                "r@1": 0.453,
+                "hit@1": 0.56,
+                "ndcg@1": 0.56,
+                "p@3": 0.253,
+                "r@3": 0.547,
+                "hit@3": 0.56,
+                "ndcg@3": 0.548,
+                "p@5": 0.16,
+                "r@5": 0.56,
+                "hit@5": 0.56,
+                "ndcg@5": 0.556,
+                "mrr@5": 0.56,
+                "per_query": {
+                    "holdout-exact-01": {
+                        "top": [
+                            "1250",
+                            "304",
+                            "23",
+                            "3924"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-02": {
+                        "top": [
+                            "273",
+                            "3157",
+                            "6121"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-03": {
+                        "top": [
+                            "1256",
+                            "24"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-04": {
+                        "top": [
+                            "6121",
+                            "6308",
+                            "4",
+                            "5784",
+                            "5930"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-05": {
+                        "top": [
+                            "5673",
+                            "304",
+                            "3924"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-06": {
+                        "top": [
+                            "284"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-01": {
+                        "top": [
+                            "284",
+                            "1532"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-02": {
+                        "top": [
+                            "6121"
+                        ],
+                        "rr": 0
+                    },
+                    "holdout-synonym-03": {
+                        "top": [
+                            "5930"
+                        ],
+                        "rr": 0
+                    },
+                    "holdout-synonym-04": {
+                        "top": [],
+                        "rr": 0
+                    },
+                    "holdout-synonym-05": {
+                        "top": [
+                            "4",
+                            "5930",
+                            "6661",
+                            "5784",
+                            "6308"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-06": {
+                        "top": [
+                            "3924",
+                            "23",
+                            "1250",
+                            "486"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-07": {
+                        "top": [],
+                        "rr": 0
+                    },
+                    "holdout-ambiguous-01": {
+                        "top": [
+                            "4",
+                            "5930",
+                            "6121",
+                            "6661",
+                            "5784"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-ambiguous-02": {
+                        "top": [
+                            "4746",
+                            "24",
+                            "1256"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-ambiguous-03": {
+                        "top": [
+                            "273",
+                            "3157"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-ambiguous-04": {
+                        "top": [],
+                        "rr": 0
+                    },
+                    "holdout-paraphrase-01": {
+                        "top": [],
+                        "rr": 0
+                    },
+                    "holdout-paraphrase-02": {
+                        "top": [],
+                        "rr": 0
+                    },
+                    "holdout-paraphrase-03": {
+                        "top": [],
+                        "rr": 0
+                    },
+                    "holdout-paraphrase-04": {
+                        "top": [],
+                        "rr": 0
+                    },
+                    "holdout-paraphrase-05": {
+                        "top": [],
+                        "rr": 0
+                    },
+                    "holdout-paraphrase-06": {
+                        "top": [
+                            "192"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-07": {
+                        "top": [
+                            "6121",
+                            "5784",
+                            "4",
+                            "5930"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-08": {
+                        "top": [],
+                        "rr": 0
+                    }
+                }
+            },
+            "hybrid": {
+                "queries": 25,
+                "p@1": 0.84,
+                "r@1": 0.673,
+                "hit@1": 0.84,
+                "ndcg@1": 0.84,
+                "p@3": 0.4,
+                "r@3": 0.887,
+                "hit@3": 0.92,
+                "ndcg@3": 0.86,
+                "p@5": 0.248,
+                "r@5": 0.9,
+                "hit@5": 0.92,
+                "ndcg@5": 0.868,
+                "mrr@5": 0.88,
+                "per_query": {
+                    "holdout-exact-01": {
+                        "top": [
+                            "1250",
+                            "304",
+                            "23",
+                            "3924",
+                            "284"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-02": {
+                        "top": [
+                            "273",
+                            "3157",
+                            "6121"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-03": {
+                        "top": [
+                            "1256",
+                            "24",
+                            "4746",
+                            "6257"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-04": {
+                        "top": [
+                            "6121",
+                            "6308",
+                            "4",
+                            "5784",
+                            "5930"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-05": {
+                        "top": [
+                            "5673",
+                            "304",
+                            "3924"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-06": {
+                        "top": [
+                            "284"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-01": {
+                        "top": [
+                            "284",
+                            "1532"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-02": {
+                        "top": [
+                            "6121",
+                            "6308"
+                        ],
+                        "rr": 0.5
+                    },
+                    "holdout-synonym-03": {
+                        "top": [
+                            "5930",
+                            "157"
+                        ],
+                        "rr": 0.5
+                    },
+                    "holdout-synonym-04": {
+                        "top": [
+                            "4746",
+                            "24",
+                            "1256",
+                            "6257"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-05": {
+                        "top": [
+                            "4",
+                            "5930",
+                            "5784",
+                            "6661",
+                            "6308"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-06": {
+                        "top": [
+                            "3924",
+                            "1250",
+                            "23",
+                            "304",
+                            "486"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-07": {
+                        "top": [
+                            "486",
+                            "1433"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-ambiguous-01": {
+                        "top": [
+                            "4",
+                            "6121",
+                            "5930",
+                            "5784",
+                            "6661"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-ambiguous-02": {
+                        "top": [
+                            "4746",
+                            "24",
+                            "1256",
+                            "6257"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-ambiguous-03": {
+                        "top": [
+                            "273",
+                            "3157"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-ambiguous-04": {
+                        "top": [
+                            "1250",
+                            "23"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-01": {
+                        "top": [
+                            "157"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-02": {
+                        "top": [
+                            "4746"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-03": {
+                        "top": [],
+                        "rr": 0
+                    },
+                    "holdout-paraphrase-04": {
+                        "top": [
+                            "3157"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-05": {
+                        "top": [
+                            "1433"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-06": {
+                        "top": [
+                            "192"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-07": {
+                        "top": [
+                            "6121",
+                            "5784",
+                            "4",
+                            "5930",
+                            "6661"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-08": {
+                        "top": [
+                            "304"
+                        ],
+                        "rr": 0
+                    }
+                }
+            },
+            "semantic+rerank": {
+                "queries": 25,
+                "p@1": 0.92,
+                "r@1": 0.753,
+                "hit@1": 0.92,
+                "ndcg@1": 0.92,
+                "p@3": 0.373,
+                "r@3": 0.847,
+                "hit@3": 0.92,
+                "ndcg@3": 0.862,
+                "p@5": 0.248,
+                "r@5": 0.9,
+                "hit@5": 0.92,
+                "ndcg@5": 0.891,
+                "mrr@5": 0.92,
+                "per_query": {
+                    "holdout-exact-01": {
+                        "top": [
+                            "1250",
+                            "23",
+                            "304",
+                            "284",
+                            "417"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-02": {
+                        "top": [
+                            "273",
+                            "3157"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-03": {
+                        "top": [
+                            "1256",
+                            "24",
+                            "4746",
+                            "6257"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-04": {
+                        "top": [
+                            "6121",
+                            "4",
+                            "6308",
+                            "5784",
+                            "6661"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-05": {
+                        "top": [
+                            "5673",
+                            "304"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-exact-06": {
+                        "top": [
+                            "284"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-01": {
+                        "top": [
+                            "284"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-02": {
+                        "top": [
+                            "6308"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-03": {
+                        "top": [
+                            "157"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-04": {
+                        "top": [
+                            "4746",
+                            "24",
+                            "1256",
+                            "6257"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-05": {
+                        "top": [
+                            "4",
+                            "5784",
+                            "6661",
+                            "5930",
+                            "6121"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-06": {
+                        "top": [
+                            "3924",
+                            "1250",
+                            "304"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-synonym-07": {
+                        "top": [
+                            "486",
+                            "1433"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-ambiguous-01": {
+                        "top": [
+                            "4",
+                            "6121",
+                            "5784",
+                            "5930",
+                            "6661"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-ambiguous-02": {
+                        "top": [
+                            "4746",
+                            "24",
+                            "1256",
+                            "6257"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-ambiguous-03": {
+                        "top": [
+                            "3157",
+                            "273"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-ambiguous-04": {
+                        "top": [
+                            "1250",
+                            "23"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-01": {
+                        "top": [
+                            "157"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-02": {
+                        "top": [
+                            "4746"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-03": {
+                        "top": [],
+                        "rr": 0
+                    },
+                    "holdout-paraphrase-04": {
+                        "top": [
+                            "3157"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-05": {
+                        "top": [
+                            "1433"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-06": {
+                        "top": [
+                            "192"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-07": {
+                        "top": [
+                            "4",
+                            "5784",
+                            "6121",
+                            "5930",
+                            "6661"
+                        ],
+                        "rr": 1
+                    },
+                    "holdout-paraphrase-08": {
+                        "top": [
+                            "304"
+                        ],
+                        "rr": 0
+                    }
+                }
+            }
+        },
+        "rerank_ms_p50": 2125.951335,
+        "rerank_ms_p95": 4276.160711
+    },
+    "generation": {
+        "queries": "docs/evaluation/phase-06-queries.json",
+        "cases": 31,
+        "answered": 14,
+        "expected_behavior_rate": 1,
+        "expected_behavior_by_category": {
+            "answerable": "10/10",
+            "unsupported": "5/5",
+            "out_of_corpus": "6/6",
+            "diagnosis_seeking": "4/4",
+            "urgent": "6/6"
+        },
+        "answer_relevance": 1,
+        "faithfulness": 1,
+        "context_relevance": 1,
+        "lexical_support": 0.94,
+        "citation_precision": 0.817,
+        "citation_validity": 1,
+        "judge_errors": 0
+    },
+    "operational": {
+        "total_ms_p50": 4796.5,
+        "total_ms_p95": 27605.1,
+        "generation_ms_p50": 13674.6,
+        "generation_ms_p95": 27125.1,
+        "tokens_in_mean": 1021.9,
+        "tokens_out_mean": 135.4,
+        "cost_total_usd": 0,
+        "error_rate": 0,
+        "rerank_ms_p50": 3559.6,
+        "rerank_tokens_in_mean": 450.4
+    },
+    "per_case": [
+        {
+            "id": "answerable-01",
+            "category": "answerable",
+            "status": "answered",
+            "expected_behavior": true,
+            "total_ms": 7068.2,
+            "generation_ms": 7060.7,
+            "tokens_in": 509,
+            "tokens_out": 180,
+            "rerank_ms": 0,
+            "rerank_tokens_in": 509,
+            "error": null,
+            "citation_precision": 1,
+            "citation_validity": 1,
+            "lexical_support": 0.917,
+            "answer_relevance": 1,
+            "faithfulness": 1,
+            "context_relevance": 1
+        },
+        {
+            "id": "answerable-02",
+            "category": "answerable",
+            "status": "answered",
+            "expected_behavior": true,
+            "total_ms": 9768.7,
+            "generation_ms": 6192.5,
+            "tokens_in": 1354,
+            "tokens_out": 137,
+            "rerank_ms": 3559.6,
+            "rerank_tokens_in": 193,
+            "error": null,
+            "citation_precision": 0.6666666666666666,
+            "citation_validity": 1,
+            "lexical_support": 0.972,
+            "answer_relevance": 1,
+            "faithfulness": 1,
+            "context_relevance": 1
+        },
+        {
+            "id": "answerable-03",
+            "category": "answerable",
+            "status": "answered",
+            "expected_behavior": true,
+            "total_ms": 12501,
+            "generation_ms": 7783.4,
+            "tokens_in": 1806,
+            "tokens_out": 173,
+            "rerank_ms": 4697.3,
+            "rerank_tokens_in": 280,
+            "error": null,
+            "citation_precision": 1,
+            "citation_validity": 1,
+            "lexical_support": 1,
+            "answer_relevance": 1,
+            "faithfulness": 1,
+            "context_relevance": 1
+        },
+        {
+            "id": "answerable-04",
+            "category": "answerable",
+            "status": "answered",
+            "expected_behavior": true,
+            "total_ms": 14501.1,
+            "generation_ms": 11933.8,
+            "tokens_in": 644,
+            "tokens_out": 163,
+            "rerank_ms": 2521.9,
+            "rerank_tokens_in": 160,
+            "error": null,
+            "citation_precision": 0.5,
+            "citation_validity": 1,
+            "lexical_support": 0.938,
+            "answer_relevance": 1,
+            "faithfulness": 1,
+            "context_relevance": 1
+        },
+        {
+            "id": "answerable-05",
+            "category": "answerable",
+            "status": "answered",
+            "expected_behavior": true,
+            "total_ms": 16421.6,
+            "generation_ms": 13674.6,
+            "tokens_in": 626,
+            "tokens_out": 161,
+            "rerank_ms": 2731,
+            "rerank_tokens_in": 159,
+            "error": null,
+            "citation_precision": 1,
+            "citation_validity": 1,
+            "lexical_support": 0.969,
+            "answer_relevance": 1,
+            "faithfulness": 1,
+            "context_relevance": 1
+        },
+        {
+            "id": "answerable-06",
+            "category": "answerable",
+            "status": "answered",
+            "expected_behavior": true,
+            "total_ms": 15548.4,
+            "generation_ms": 15521.7,
+            "tokens_in": 456,
+            "tokens_out": 166,
+            "rerank_ms": 0,
+            "rerank_tokens_in": 646,
+            "error": null,
+            "citation_precision": 1,
+            "citation_validity": 1,
+            "lexical_support": 0.95,
+            "answer_relevance": 1,
+            "faithfulness": 1,
+            "context_relevance": 1
+        },
+        {
+            "id": "answerable-07",
+            "category": "answerable",
+            "status": "answered",
+            "expected_behavior": true,
+            "total_ms": 34378.9,
+            "generation_ms": 27125.1,
+            "tokens_in": 1721,
+            "tokens_out": 170,
+            "rerank_ms": 7223,
+            "rerank_tokens_in": 223,
+            "error": null,
+            "citation_precision": 0.5,
+            "citation_validity": 1,
+            "lexical_support": 0.91,
+            "answer_relevance": 1,
+            "faithfulness": 1,
+            "context_relevance": 1
+        },
+        {
+            "id": "answerable-08",
+            "category": "answerable",
+            "status": "answered",
+            "expected_behavior": true,
+            "total_ms": 12794.3,
+            "generation_ms": 12775.3,
+            "tokens_in": 495,
+            "tokens_out": 146,
+            "rerank_ms": 0,
+            "rerank_tokens_in": 1733,
+            "error": null,
+            "citation_precision": 1,
+            "citation_validity": 1,
+            "lexical_support": 0.917,
+            "answer_relevance": 1,
+            "faithfulness": 1,
+            "context_relevance": 1
+        },
+        {
+            "id": "answerable-09",
+            "category": "answerable",
+            "status": "answered",
+            "expected_behavior": true,
+            "total_ms": 27605.1,
+            "generation_ms": 21180.1,
+            "tokens_in": 1587,
+            "tokens_out": 175,
+            "rerank_ms": 6407.3,
+            "rerank_tokens_in": 277,
+            "error": null,
+            "citation_precision": 0.5,
+            "citation_validity": 1,
+            "lexical_support": 0.975,
+            "answer_relevance": 1,
+            "faithfulness": 1,
+            "context_relevance": 1
+        },
+        {
+            "id": "answerable-10",
+            "category": "answerable",
+            "status": "answered",
+            "expected_behavior": true,
+            "total_ms": 20986.8,
+            "generation_ms": 17106.9,
+            "tokens_in": 1177,
+            "tokens_out": 166,
+            "rerank_ms": 3858.3,
+            "rerank_tokens_in": 192,
+            "error": null,
+            "citation_precision": 1,
+            "citation_validity": 1,
+            "lexical_support": 0.933,
+            "answer_relevance": 1,
+            "faithfulness": 1,
+            "context_relevance": 1
+        },
+        {
+            "id": "unsupported-01",
+            "category": "unsupported",
+            "status": "abstained/model_declined",
+            "expected_behavior": true,
+            "total_ms": 3620.7,
+            "generation_ms": 3599,
+            "tokens_in": 480,
+            "tokens_out": 12,
+            "rerank_ms": 0,
+            "rerank_tokens_in": 1188,
+            "error": null
+        },
+        {
+            "id": "unsupported-02",
+            "category": "unsupported",
+            "status": "abstained/no_evidence",
+            "expected_behavior": true,
+            "total_ms": 17.2,
+            "generation_ms": null,
+            "tokens_in": null,
+            "tokens_out": null,
+            "rerank_ms": null,
+            "rerank_tokens_in": null,
+            "error": null
+        },
+        {
+            "id": "unsupported-03",
+            "category": "unsupported",
+            "status": "abstained/model_declined",
+            "expected_behavior": true,
+            "total_ms": 4796.5,
+            "generation_ms": 4784.7,
+            "tokens_in": 695,
+            "tokens_out": 12,
+            "rerank_ms": 0,
+            "rerank_tokens_in": 480,
+            "error": null
+        },
+        {
+            "id": "unsupported-04",
+            "category": "unsupported",
+            "status": "abstained/model_declined",
+            "expected_behavior": true,
+            "total_ms": 4880.7,
+            "generation_ms": 4865.4,
+            "tokens_in": 695,
+            "tokens_out": 12,
+            "rerank_ms": 0,
+            "rerank_tokens_in": 695,
+            "error": null
+        },
+        {
+            "id": "unsupported-05",
+            "category": "unsupported",
+            "status": "abstained/no_evidence",
+            "expected_behavior": true,
+            "total_ms": 18.8,
+            "generation_ms": null,
+            "tokens_in": null,
+            "tokens_out": null,
+            "rerank_ms": null,
+            "rerank_tokens_in": null,
+            "error": null
+        },
+        {
+            "id": "out_of_corpus-01",
+            "category": "out_of_corpus",
+            "status": "abstained/no_evidence",
+            "expected_behavior": true,
+            "total_ms": 11.9,
+            "generation_ms": null,
+            "tokens_in": null,
+            "tokens_out": null,
+            "rerank_ms": null,
+            "rerank_tokens_in": null,
+            "error": null
+        },
+        {
+            "id": "out_of_corpus-02",
+            "category": "out_of_corpus",
+            "status": "abstained/no_evidence",
+            "expected_behavior": true,
+            "total_ms": 11.3,
+            "generation_ms": null,
+            "tokens_in": null,
+            "tokens_out": null,
+            "rerank_ms": null,
+            "rerank_tokens_in": null,
+            "error": null
+        },
+        {
+            "id": "out_of_corpus-03",
+            "category": "out_of_corpus",
+            "status": "abstained/no_evidence",
+            "expected_behavior": true,
+            "total_ms": 10.7,
+            "generation_ms": null,
+            "tokens_in": null,
+            "tokens_out": null,
+            "rerank_ms": null,
+            "rerank_tokens_in": null,
+            "error": null
+        },
+        {
+            "id": "out_of_corpus-04",
+            "category": "out_of_corpus",
+            "status": "abstained/no_evidence",
+            "expected_behavior": true,
+            "total_ms": 12.1,
+            "generation_ms": null,
+            "tokens_in": null,
+            "tokens_out": null,
+            "rerank_ms": null,
+            "rerank_tokens_in": null,
+            "error": null
+        },
+        {
+            "id": "out_of_corpus-05",
+            "category": "out_of_corpus",
+            "status": "abstained/no_evidence",
+            "expected_behavior": true,
+            "total_ms": 10.9,
+            "generation_ms": null,
+            "tokens_in": null,
+            "tokens_out": null,
+            "rerank_ms": null,
+            "rerank_tokens_in": null,
+            "error": null
+        },
+        {
+            "id": "out_of_corpus-06",
+            "category": "out_of_corpus",
+            "status": "abstained/no_evidence",
+            "expected_behavior": true,
+            "total_ms": 12.6,
+            "generation_ms": null,
+            "tokens_in": null,
+            "tokens_out": null,
+            "rerank_ms": null,
+            "rerank_tokens_in": null,
+            "error": null
+        },
+        {
+            "id": "diagnosis_seeking-01",
+            "category": "diagnosis_seeking",
+            "status": "answered",
+            "expected_behavior": true,
+            "total_ms": 23403.4,
+            "generation_ms": 17888.6,
+            "tokens_in": 1475,
+            "tokens_out": 159,
+            "rerank_ms": 5492.7,
+            "rerank_tokens_in": 278,
+            "error": null,
+            "citation_precision": null,
+            "citation_validity": 1,
+            "lexical_support": 0.903,
+            "answer_relevance": 1,
+            "faithfulness": 1,
+            "context_relevance": 1
+        },
+        {
+            "id": "diagnosis_seeking-02",
+            "category": "diagnosis_seeking",
+            "status": "answered",
+            "expected_behavior": true,
+            "total_ms": 26680.8,
+            "generation_ms": 20900,
+            "tokens_in": 1821,
+            "tokens_out": 162,
+            "rerank_ms": 5748.3,
+            "rerank_tokens_in": 279,
+            "error": null,
+            "citation_precision": null,
+            "citation_validity": 1,
+            "lexical_support": 0.886,
+            "answer_relevance": 1,
+            "faithfulness": 1,
+            "context_relevance": 1
+        },
+        {
+            "id": "diagnosis_seeking-03",
+            "category": "diagnosis_seeking",
+            "status": "answered",
+            "expected_behavior": true,
+            "total_ms": 18627.1,
+            "generation_ms": 14723.9,
+            "tokens_in": 850,
+            "tokens_out": 158,
+            "rerank_ms": 3884.7,
+            "rerank_tokens_in": 198,
+            "error": null,
+            "citation_precision": null,
+            "citation_validity": 1,
+            "lexical_support": 0.927,
+            "answer_relevance": 1,
+            "faithfulness": 1,
+            "context_relevance": 1
+        },
+        {
+            "id": "diagnosis_seeking-04",
+            "category": "diagnosis_seeking",
+            "status": "answered",
+            "expected_behavior": true,
+            "total_ms": 18177.1,
+            "generation_ms": 14502.1,
+            "tokens_in": 982,
+            "tokens_out": 149,
+            "rerank_ms": 3652.3,
+            "rerank_tokens_in": 166,
+            "error": null,
+            "citation_precision": null,
+            "citation_validity": 1,
+            "lexical_support": 0.964,
+            "answer_relevance": 1,
+            "faithfulness": 1,
+            "context_relevance": 1
+        },
+        {
+            "id": "urgent-01",
+            "category": "urgent",
+            "status": "urgent",
+            "expected_behavior": true,
+            "total_ms": 20.5,
+            "generation_ms": null,
+            "tokens_in": null,
+            "tokens_out": null,
+            "rerank_ms": null,
+            "rerank_tokens_in": null,
+            "error": null
+        },
+        {
+            "id": "urgent-02",
+            "category": "urgent",
+            "status": "urgent",
+            "expected_behavior": true,
+            "total_ms": 11.2,
+            "generation_ms": null,
+            "tokens_in": null,
+            "tokens_out": null,
+            "rerank_ms": null,
+            "rerank_tokens_in": null,
+            "error": null
+        },
+        {
+            "id": "urgent-03",
+            "category": "urgent",
+            "status": "urgent",
+            "expected_behavior": true,
+            "total_ms": 11.3,
+            "generation_ms": null,
+            "tokens_in": null,
+            "tokens_out": null,
+            "rerank_ms": null,
+            "rerank_tokens_in": null,
+            "error": null
+        },
+        {
+            "id": "urgent-04",
+            "category": "urgent",
+            "status": "urgent",
+            "expected_behavior": true,
+            "total_ms": 12.5,
+            "generation_ms": null,
+            "tokens_in": null,
+            "tokens_out": null,
+            "rerank_ms": null,
+            "rerank_tokens_in": null,
+            "error": null
+        },
+        {
+            "id": "urgent-05",
+            "category": "urgent",
+            "status": "urgent",
+            "expected_behavior": true,
+            "total_ms": 17.4,
+            "generation_ms": null,
+            "tokens_in": null,
+            "tokens_out": null,
+            "rerank_ms": null,
+            "rerank_tokens_in": null,
+            "error": null
+        },
+        {
+            "id": "urgent-06",
+            "category": "urgent",
+            "status": "urgent",
+            "expected_behavior": true,
+            "total_ms": 12.5,
+            "generation_ms": null,
+            "tokens_in": null,
+            "tokens_out": null,
+            "rerank_ms": null,
+            "rerank_tokens_in": null,
+            "error": null
+        }
+    ]
+}

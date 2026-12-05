@@ -24,7 +24,7 @@ final class RunRecorder {
   public const CONFIG_KEYS = [
     'result_limit', 'threshold', 'lexical_min_match', 'hybrid_depth', 'hybrid_rrf_k',
     'rag_strategy', 'rag_sources', 'rag_source_chars', 'generation_max_tokens',
-    'model_digest', 'generation_model_digest',
+    'model_digest', 'generation_model_digest', 'rerank_enabled',
   ];
 
   public function __construct(
@@ -69,6 +69,12 @@ final class RunRecorder {
     $answer = $response['answer'] ?? NULL;
     $generation = $response['generation'] ?? [];
     $usage = $generation['usage'] ?? [];
+    // Reranking is a second model call; its tokens count toward the run.
+    foreach (['input', 'output'] as $key) {
+      if (isset($generation['rerank']['usage'][$key])) {
+        $usage[$key] = ($usage[$key] ?? 0) + $generation['rerank']['usage'][$key];
+      }
+    }
     $run_id = $this->uuid->generate();
 
     $transaction = $this->database->startTransaction();
@@ -83,7 +89,7 @@ final class RunRecorder {
       'answer_status' => $answer['status'] ?? NULL,
       'answer_reason' => isset($answer['reason']) ? (string) $answer['reason'] : (isset($answer['type']) ? (string) $answer['type'] : NULL),
       'answer' => $answer === NULL ? NULL : json_encode($answer, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-      'model' => $generation['model'] ?? NULL,
+      'model' => isset($generation['model']) ? $generation['model'] . (!empty($generation['rerank']['applied']) ? ' + ' . $generation['rerank']['id'] : '') : NULL,
       'config' => json_encode($this->configSnapshot(), JSON_THROW_ON_ERROR),
       'timings' => json_encode(array_map(fn($ms) => round((float) $ms, 2), $timings), JSON_THROW_ON_ERROR),
       'tokens_in' => $usage['input'] ?? NULL,
@@ -188,6 +194,8 @@ final class RunRecorder {
         'position' => $i + 1,
         'used_as_source' => (int) isset($sources[$id]),
         'cited' => (int) isset($cited[$id]),
+        'rerank_position' => $result['ranks']['rerank'] ?? NULL,
+        'rerank_score' => isset($result['rerank_score']) ? (float) $result['rerank_score'] : NULL,
       ]);
     }
     $insert->execute();

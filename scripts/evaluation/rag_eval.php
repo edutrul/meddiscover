@@ -8,14 +8,16 @@
  *   ddev drush php:script scripts/evaluation/rag_eval.php \
  *     [retrieval=docs/evaluation/phase-08-holdout-queries.json] \
  *     [generation=docs/evaluation/phase-06-queries.json] \
- *     [judge=1] [capture=0] [limit=0] [label=baseline] \
+ *     [judge=1] [capture=0] [limit=0] [label=baseline] [rerank=0] \
  *     [out=docs/evaluation/baselines/rag-baseline.json] \
  *     [baseline=docs/evaluation/baselines/rag-baseline.json]
  *
  * Needs the real corpus, Solr and the local Ollama models. Synthetic queries
  * only. Injection cases are left to scripts/search/evaluate_conversation.php.
  * capture=1 also stores each Ask run in med_eval (when storage is enabled)
- * with route "eval", so it can be reviewed in the dashboard.
+ * with route "eval", so it can be reviewed in the dashboard. rerank=1 turns on
+ * med_search.settings:rerank_enabled for the run (restored afterwards) and adds
+ * a "semantic+rerank" retrieval row.
  */
 
 use Drupal\med_eval\LlmJudge;
@@ -39,6 +41,12 @@ $recorder = \Drupal::service('med_eval.recorder');
 $judge = \Drupal::service('med_eval.judge');
 $config = \Drupal::config('med_search.settings');
 $cuts = [1, 3, 5];
+$rerank = ($args['rerank'] ?? '0') === '1';
+$settings = \Drupal::configFactory()->getEditable('med_search.settings');
+$saved_rerank = (bool) $settings->get('rerank_enabled');
+$settings->set('rerank_enabled', $rerank)->save();
+$reranker = \Drupal::service('med_search.reranker');
+register_shutdown_function(fn() => \Drupal::configFactory()->getEditable('med_search.settings')->set('rerank_enabled', $saved_rerank)->save());
 
 $report = [
   'label' => $args['label'] ?? 'run',
@@ -54,14 +62,30 @@ $report = [
 // 1. Retrieval: binary labels from the query set (relevant_ids → grade 1).
 $retrieval_set = $load($retrieval_path)['cases'];
 $retrieval_set = $limit ? array_slice($retrieval_set, 0, $limit) : $retrieval_set;
-foreach (['semantic', 'lexical', 'hybrid'] as $id) {
-  $strategy = $registry->get($id);
+$retrieval_ids = ['semantic', 'lexical', 'hybrid'];
+if ($rerank) {
+  $retrieval_ids[] = 'semantic+rerank';
+}
+$rerank_ms = [];
+foreach ($retrieval_ids as $id) {
+  $strategy = $registry->get(explode('+', $id)[0]);
   $rows = $per_query = [];
   foreach ($retrieval_set as $case) {
     if (!$case['relevant_ids']) {
       continue;
     }
-    $ranking = array_column($strategy->search($case['query'], 5)['results'], 'id');
+    $results = $strategy->search($case['query'], 5)['results'];
+    if ($id === 'semantic+rerank' && $results) {
+      $start = hrtime(TRUE);
+      try {
+        $results = $reranker->rerank($case['query'], $results);
+      }
+      catch (\Throwable) {
+        // Keep the retriever order, as ConversationalSearch does.
+      }
+      $rerank_ms[] = (hrtime(TRUE) - $start) / 1e6;
+    }
+    $ranking = array_column($results, 'id');
     $grades = array_fill_keys($case['relevant_ids'], 1);
     $row = [];
     foreach ($cuts as $k) {
@@ -79,6 +103,10 @@ foreach (['semantic', 'lexical', 'hybrid'] as $id) {
     $summary[$metric] = Metrics::mean(array_column($rows, $metric));
   }
   $report['retrieval']['strategies'][$id] = $summary + ['per_query' => $per_query];
+}
+if ($rerank) {
+  $report['retrieval']['rerank_ms_p50'] = Metrics::percentile($rerank_ms, 50);
+  $report['retrieval']['rerank_ms_p95'] = Metrics::percentile($rerank_ms, 95);
 }
 
 // 2. Generation, behavior and operations through the Ask pipeline.
@@ -119,6 +147,8 @@ foreach ($cases as $case) {
     'generation_ms' => isset($response['timings']['generation_ms']) ? round($response['timings']['generation_ms'], 1) : NULL,
     'tokens_in' => $usage['input'] ?? NULL,
     'tokens_out' => $usage['output'] ?? NULL,
+    'rerank_ms' => isset($response['timings']['rerank_ms']) ? round($response['timings']['rerank_ms'], 1) : NULL,
+    'rerank_tokens_in' => $response['generation']['rerank']['usage']['input'] ?? NULL,
     'error' => $error,
   ];
   if ($answer['status'] === 'answered') {
@@ -145,7 +175,7 @@ foreach ($cases as $case) {
     }
   }
   if ($capture) {
-    $recorder->record($case['query'], 'conversational', 'eval', $response, ['total' => $total_ms] + array_filter(['generation' => $row['generation_ms']]), $error);
+    $recorder->record($case['query'], 'conversational', 'eval', $response, ['total' => $total_ms] + array_filter(['rerank' => $row['rerank_ms'], 'generation' => $row['generation_ms']]), $error);
   }
   $per_case[] = $row;
   fwrite(STDERR, sprintf("%s %s %s %.1fs\n", $case['id'], $row['status'], $ok ? 'OK' : 'FAIL', $total_ms / 1000));
@@ -181,6 +211,8 @@ $report['operational'] = [
   'tokens_out_mean' => Metrics::mean(array_column($generated, 'tokens_out'), 1),
   'cost_total_usd' => $recorder->cost($tokens_in ?: NULL, $tokens_out ?: NULL),
   'error_rate' => Metrics::mean(array_map(fn($r) => $r['error'] ? 1 : 0, $per_case)),
+  'rerank_ms_p50' => Metrics::percentile(array_column($per_case, 'rerank_ms'), 50),
+  'rerank_tokens_in_mean' => Metrics::mean(array_column($per_case, 'rerank_tokens_in'), 1),
 ];
 $report['per_case'] = $per_case;
 
@@ -197,6 +229,9 @@ echo "\nGeneration ($generation_path, {$g['cases']} cases, {$g['answered']} answ
 echo "| Expected behavior | Answer relevance | Faithfulness | Context relevance | Lexical support | Citation precision | Citation validity |\n|---|---|---|---|---|---|---|\n";
 printf("| %s | %s | %s | %s | %s | %s | %s |\n\n", $fmt($g['expected_behavior_rate']), $fmt($g['answer_relevance']), $fmt($g['faithfulness']), $fmt($g['context_relevance']), $fmt($g['lexical_support']), $fmt($g['citation_precision']), $fmt($g['citation_validity']));
 echo 'By category: ' . implode(', ', array_map(fn($k, $v) => "$k $v", array_keys($g['expected_behavior_by_category']), $g['expected_behavior_by_category'])) . "\n\n";
+if ($rerank) {
+  printf("Reranking: retrieval-only p50 %.0f ms, p95 %.0f ms; in Ask p50 %s ms, %s input tokens per rerank.\n", $report['retrieval']['rerank_ms_p50'], $report['retrieval']['rerank_ms_p95'], $o['rerank_ms_p50'] ?? 'n/a', $o['rerank_tokens_in_mean'] ?? 'n/a');
+}
 printf("Operational: total p50 %.0f ms, p95 %.0f ms; generation p50 %.0f ms, p95 %.0f ms; tokens in/out mean %s/%s; cost %s USD; error rate %s.\n", $o['total_ms_p50'], $o['total_ms_p95'], $o['generation_ms_p50'] ?? 0, $o['generation_ms_p95'] ?? 0, $o['tokens_in_mean'] ?? 'n/a', $o['tokens_out_mean'] ?? 'n/a', $o['cost_total_usd'] ?? 'n/a', $fmt($o['error_rate']));
 
 if (!empty($args['baseline'])) {
@@ -209,8 +244,13 @@ if (!empty($args['baseline'])) {
   foreach (['expected_behavior_rate', 'answer_relevance', 'faithfulness', 'context_relevance', 'citation_precision'] as $m) {
     $pairs[$m] = [$before['generation'][$m], $report['generation'][$m]];
   }
-  foreach (['total_ms_p50', 'generation_ms_p50', 'tokens_in_mean'] as $m) {
+  foreach (['total_ms_p50', 'total_ms_p95', 'generation_ms_p50', 'tokens_in_mean'] as $m) {
     $pairs[$m] = [$before['operational'][$m], $report['operational'][$m]];
+  }
+  if ($rerank) {
+    foreach (['p@1', 'mrr@5', 'ndcg@3', 'ndcg@5', 'hit@3'] as $m) {
+      $pairs["semantic+rerank $m"] = [$before['retrieval']['strategies']['semantic'][$m], $report['retrieval']['strategies']['semantic+rerank'][$m]];
+    }
   }
   foreach ($pairs as $metric => [$was, $now]) {
     printf("| %s | %s | %s | %s |\n", $metric, $was ?? 'n/a', $now ?? 'n/a', $was === NULL || $now === NULL ? 'n/a' : sprintf('%+.3f', $now - $was));
