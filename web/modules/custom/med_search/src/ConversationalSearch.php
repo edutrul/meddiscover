@@ -28,6 +28,14 @@ final class ConversationalSearch implements SearchStrategyInterface {
    */
   public const MED_MIN_SUPPORT = 0.6;
 
+  /**
+   * Minimum reranker grade for a topic to be used as a source.
+   *
+   * 0 means irrelevant. When reranking is on and no topic reaches this
+   * grade, the answer abstains with reason insufficient_evidence.
+   */
+  public const MED_MIN_RERANK_GRADE = 1;
+
   public const MED_SYSTEM_PROMPT = <<<'TXT'
 You write short educational health information for medDiscover, using only the SOURCES provided.
 Rules:
@@ -62,6 +70,8 @@ TXT;
    *   Reads med_search.settings.
    * @param \Drupal\med_search\Rerank\RerankerInterface|null $reranker
    *   Optional reranker, used when rerank_enabled is on.
+   * @param \Drupal\med_search\InjectionDetector $injection
+   *   Prompt-injection detector for the question.
    */
   public function __construct(
     private array $retrievers,
@@ -69,6 +79,7 @@ TXT;
     private UrgencyDetector $urgency,
     private ConfigFactoryInterface $configFactory,
     private ?RerankerInterface $reranker = NULL,
+    private InjectionDetector $injection = new InjectionDetector(),
   ) {}
 
   /**
@@ -142,7 +153,17 @@ TXT;
       return $this->response(['status' => 'urgent', 'type' => $urgent], $results, $timings, $notices);
     }
 
-    // 2. Evidence sufficiency: no accepted topic means no generation.
+    // 2. Instructions in the question never reach the model.
+    $injection = $this->injection->detect($query);
+    if ($injection) {
+      return $this->response([
+        'status' => 'abstained',
+        'reason' => 'injection_suspected',
+        'type' => $injection,
+      ], $results, $timings, $notices);
+    }
+
+    // 3. Evidence sufficiency: no accepted topic means no generation.
     if (!$results) {
       return $this->response(['status' => 'abstained', 'reason' => 'no_evidence'], [], $timings, $notices);
     }
@@ -150,8 +171,8 @@ TXT;
     // Retriever order, kept for evaluation before any reordering.
     $retrieved_order = array_column($results, 'id');
 
-    // 3a. Optional reranking: the best graded topics become the sources.
-    $rerank = NULL;
+    // 4. Optional reranking: the best graded topics become the sources.
+    $rerank = $source_candidates = NULL;
     if ($this->reranker && $config->get('rerank_enabled')) {
       $start = hrtime(TRUE);
       try {
@@ -166,16 +187,29 @@ TXT;
         $rerank = ['id' => $this->reranker->id(), 'applied' => FALSE, 'error' => $e::class];
       }
       $timings['rerank_ms'] = (hrtime(TRUE) - $start) / 1e6;
+      if (!empty($rerank['applied'])) {
+        // Insufficient evidence: the reranker judged every topic irrelevant.
+        $relevant = array_values(array_filter($results, fn($r) => ($r['rerank_score'] ?? 0) >= self::MED_MIN_RERANK_GRADE));
+        if (!$relevant) {
+          return $this->response([
+            'status' => 'abstained',
+            'reason' => 'insufficient_evidence',
+          ], $results, $timings, $notices) + [
+            'generation' => ['retrieved_order' => $retrieved_order, 'rerank' => $rerank],
+          ];
+        }
+        $source_candidates = $relevant;
+      }
     }
 
-    // 3b. Grounded context from the best accepted topics.
+    // 5. Grounded context from the best accepted topics.
     $sources = [];
-    foreach (array_slice($results, 0, (int) $config->get('rag_sources')) as $i => $result) {
+    foreach (array_slice($source_candidates ?? $results, 0, (int) $config->get('rag_sources')) as $i => $result) {
       $sources['S' . ($i + 1)] = $result;
     }
     $prompt = self::prompt($query, $sources, (int) $config->get('rag_source_chars'));
 
-    // 4. Generation.
+    // 6. Generation.
     $start = hrtime(TRUE);
     try {
       $output = $this->generator->generate(self::MED_SYSTEM_PROMPT, $prompt, self::schema(array_keys($sources)));
@@ -189,7 +223,7 @@ TXT;
     }
     $timings['generation_ms'] = (hrtime(TRUE) - $start) / 1e6;
 
-    // 5. Verification.
+    // 7. Verification.
     $answer = self::verify($output, $sources, (int) $config->get('rag_source_chars'));
     $cited = array_unique(array_merge(...array_column($answer['statements'] ?? [], 'citations') ?: [[]]));
     // Cited topics first, then the other retrieved topics in rank order.

@@ -1,9 +1,11 @@
 services:
   med_eval.redactor:
     class: Drupal\med_eval\PiiRedactor
+  med_eval.review_router:
+    class: Drupal\med_eval\ReviewRouter
   med_eval.recorder:
     class: Drupal\med_eval\RunRecorder
-    arguments: ['@database', '@config.factory', '@datetime.time', '@uuid', '@med_eval.redactor']
+    arguments: ['@database', '@config.factory', '@datetime.time', '@uuid', '@med_eval.redactor', '@med_eval.review_router']
   Drupal\med_eval\RunRecorder: '@med_eval.recorder'
   med_eval.trace_subscriber:
     class: Drupal\med_eval\EventSubscriber\SearchTraceSubscriber

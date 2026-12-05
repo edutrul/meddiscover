@@ -6,6 +6,7 @@ use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
+use Drupal\med_eval\ReviewRouter;
 use Drupal\med_eval\ReviewStorage;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -90,6 +91,13 @@ final class RunReviewForm extends FormBase {
             'rag_sources',
             'system_prompt_sha1',
           ])),
+        ],
+        [
+          $this->t('Review flags'),
+          implode('; ', array_map(
+            fn($flag) => ReviewRouter::FLAGS[$flag] ?? $flag,
+            array_filter(explode(',', (string) $run['review_flags'])),
+          )) ?: '—',
         ],
         [
           $this->t('Stored'),

@@ -110,6 +110,8 @@ final class RunRecorderTest extends KernelTestBase {
     $this->assertSame('semantic', $config['rag_strategy']);
     $this->assertMatchesRegularExpression('/^[0-9a-f]{12}$/', $config['system_prompt_sha1']);
     $this->assertMatchesRegularExpression('/^[0-9a-f-]{36}$/', $run['run_id']);
+    // Routed to review: personal data, and the top retrieved topic uncited.
+    $this->assertSame('uncited_top_topic,pii_redacted', $run['review_flags']);
 
     $rows = $db->query('SELECT topic_id, original_position, position, used_as_source, cited, score FROM {med_eval_result} ORDER BY position')->fetchAll(\PDO::FETCH_ASSOC);
     $this->assertSame([
