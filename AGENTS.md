@@ -1,6 +1,6 @@
 # Agent instructions
 
-Read PLAN.md and this file before work. Approved phase: **Phase 09 — UI/UX Enhancement**, authorized by the owner on 2026-11-24 with the merge of Phase 08 PR #26. Phase 10 and later require explicit owner approval.
+Read PLAN.md and this file before work. Approved phase: **Phase 12 — RAG Evaluation & Optimization**, authorized by the owner on 2026-12-05, including merging its pull requests after checks pass (issues #116–#120). Phases 10 and 11 still require explicit owner approval.
 
 - Inspect repository status, existing issues and documentation before changes. Preserve unrelated edits.
 - Every implementation task needs an issue first. Use `med-{issue}-{short-title}` branches and `MED-{issue}: Title` PR titles. Never commit to main after bootstrap.

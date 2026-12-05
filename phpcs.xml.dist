@@ -5,6 +5,7 @@
   <file>web/modules/custom/med_search</file>
   <file>web/modules/custom/med_activation</file>
   <file>web/modules/custom/med_analytics</file>
+  <file>web/modules/custom/med_eval</file>
   <arg name="extensions" value="php,module,install,inc"/>
   <rule ref="Drupal"/>
 </ruleset>

@@ -1,0 +1,95 @@
+<?php
+
+/**
+ * @file
+ * Schema for redacted search runs and their retrieved topics.
+ */
+
+/**
+ * Implements hook_schema().
+ */
+function med_eval_schema(): array {
+  return [
+    'med_eval_run' => [
+      'description' => 'One stored search run. The query is redacted before storage.',
+      'fields' => [
+        'rid' => ['type' => 'serial', 'unsigned' => TRUE, 'not null' => TRUE],
+        'run_id' => ['type' => 'varchar_ascii', 'length' => 36, 'not null' => TRUE, 'description' => 'UUID.'],
+        'created' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE, 'description' => 'Unix timestamp.'],
+        'query' => ['type' => 'text', 'not null' => TRUE, 'description' => 'Redacted query text.'],
+        'query_hash' => [
+          'type' => 'varchar_ascii',
+          'length' => 64,
+          'not null' => TRUE,
+          'description' => 'SHA-256 of the normalized redacted query, for grouping.',
+        ],
+        'redactions' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE, 'default' => 0],
+        'strategy' => ['type' => 'varchar_ascii', 'length' => 32, 'not null' => TRUE],
+        'route' => ['type' => 'varchar_ascii', 'length' => 16, 'not null' => TRUE, 'default' => ''],
+        'answer_status' => ['type' => 'varchar_ascii', 'length' => 16, 'not null' => FALSE],
+        'answer_reason' => ['type' => 'varchar_ascii', 'length' => 32, 'not null' => FALSE],
+        'answer' => [
+          'type' => 'text',
+          'size' => 'big',
+          'not null' => FALSE,
+          'description' => 'JSON answer: statements with cited topic IDs.',
+        ],
+        'model' => ['type' => 'varchar', 'length' => 128, 'not null' => FALSE],
+        'config' => [
+          'type' => 'text',
+          'not null' => TRUE,
+          'description' => 'JSON snapshot of the retrieval and generation settings.',
+        ],
+        'timings' => ['type' => 'text', 'not null' => TRUE, 'description' => 'JSON milliseconds by stage.'],
+        'tokens_in' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => FALSE],
+        'tokens_out' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => FALSE],
+        'cost' => [
+          'type' => 'float',
+          'size' => 'big',
+          'not null' => FALSE,
+          'description' => 'USD, from configured token prices.',
+        ],
+        'error' => [
+          'type' => 'varchar_ascii',
+          'length' => 255,
+          'not null' => FALSE,
+          'description' => 'Exception class only.',
+        ],
+      ],
+      'primary key' => ['rid'],
+      'unique keys' => ['run_id' => ['run_id']],
+      'indexes' => ['created' => ['created'], 'query_hash' => ['query_hash']],
+    ],
+    'med_eval_result' => [
+      'description' => 'Topics retrieved by a run, with original and displayed positions.',
+      'fields' => [
+        'rid' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE],
+        'topic_id' => ['type' => 'varchar', 'length' => 64, 'not null' => TRUE],
+        'nid' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => FALSE],
+        'title' => ['type' => 'varchar', 'length' => 255, 'not null' => TRUE, 'default' => ''],
+        'score' => [
+          'type' => 'float',
+          'size' => 'big',
+          'not null' => FALSE,
+          'description' => 'Retriever score (cosine similarity, RRF or BM25).',
+        ],
+        'ranks' => ['type' => 'text', 'not null' => TRUE, 'description' => 'JSON per-signal ranks from the retriever.'],
+        'original_position' => [
+          'type' => 'int',
+          'unsigned' => TRUE,
+          'not null' => TRUE,
+          'description' => 'Position returned by the retriever, 1-based.',
+        ],
+        'position' => [
+          'type' => 'int',
+          'unsigned' => TRUE,
+          'not null' => TRUE,
+          'description' => 'Position shown to the visitor, 1-based.',
+        ],
+        'used_as_source' => ['type' => 'int', 'size' => 'tiny', 'not null' => TRUE, 'default' => 0],
+        'cited' => ['type' => 'int', 'size' => 'tiny', 'not null' => TRUE, 'default' => 0],
+      ],
+      'primary key' => ['rid', 'topic_id'],
+    ],
+  ];
+}

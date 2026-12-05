@@ -22,6 +22,7 @@ module:
   med_activation: 0
   med_analytics: 0
   med_content: 0
+  med_eval: 0
   med_search: 0
   migrate: 0
   node: 0

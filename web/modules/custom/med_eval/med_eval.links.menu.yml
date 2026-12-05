@@ -1,0 +1,5 @@
+med_eval.settings:
+  title: 'medDiscover RAG evaluation settings'
+  description: 'Opt in to redacted run storage and set retention and token prices.'
+  parent: system.admin_config_search
+  route_name: med_eval.settings
