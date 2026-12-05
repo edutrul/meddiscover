@@ -58,6 +58,10 @@ The review page shows the redacted query, route, outcome, model, tokens, latency
 
 Log in locally with `ddev drush uli`, then open `/admin/reports/med-eval?status=pending`. The permission is "Review medDiscover search runs".
 
+## Review routing
+
+`ReviewRouter` stores flags in `review_flags` (for example `low_evidence`, `diagnosis_seeking`, `pii_redacted`, `injection`). `/admin/reports/med-eval?status=flagged` lists pending runs that have flags. See `docs/evaluation/guardrails.md`.
+
 ## Metrics
 
 - `Metrics`: P@K, R@K, MRR, NDCG@K (graded), Hit@K, mean and percentiles.

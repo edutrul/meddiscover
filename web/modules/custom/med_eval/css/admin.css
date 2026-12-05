@@ -6,3 +6,4 @@
 .med-eval-status--rejected { background: #f8d7da; }
 .med-eval-status--corrected { background: #fff0c2; }
 .med-eval-summary td:first-child { width: 12rem; font-weight: 600; }
+.med-eval-status--flagged { background: #ffe0b2; }

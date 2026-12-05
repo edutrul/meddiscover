@@ -33,6 +33,7 @@ final class RunRecorder {
     private readonly TimeInterface $time,
     private readonly UuidInterface $uuid,
     private readonly PiiRedactor $redactor,
+    private readonly ReviewRouter $router = new ReviewRouter(),
   ) {}
 
   /**
@@ -84,6 +85,7 @@ final class RunRecorder {
       'query' => $redacted,
       'query_hash' => hash('sha256', mb_strtolower(preg_replace('/\s+/', ' ', $redacted))),
       'redactions' => $redactions,
+      'review_flags' => implode(',', $this->router->flags($query, $response, $error, $redactions)),
       'strategy' => $strategy,
       'route' => $route,
       'answer_status' => $answer['status'] ?? NULL,

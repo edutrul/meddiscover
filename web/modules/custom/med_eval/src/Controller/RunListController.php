@@ -32,7 +32,7 @@ final class RunListController extends ControllerBase {
    * The run history.
    */
   public function list(Request $request): array {
-    $status = $this->filter($request->query->get('status'), ReviewStorage::STATUSES);
+    $status = $this->filter($request->query->get('status'), [...ReviewStorage::STATUSES, 'flagged']);
     $strategy = $this->filter($request->query->get('strategy'), ['semantic', 'lexical', 'hybrid', 'conversational']);
     $page = max(0, (int) $request->query->get('page'));
     $counts = $this->storage->counts();
@@ -45,8 +45,8 @@ final class RunListController extends ControllerBase {
       'text' => ['#markup' => $this->t('Run storage is off. Enable it in <a href=":url">RAG evaluation settings</a> or with a local settings override.', [':url' => Url::fromRoute('med_eval.settings')->toString()])],
     ];
     $tabs = [];
-    foreach (array_merge([NULL], ReviewStorage::STATUSES) as $key) {
-      $label = $key === NULL ? $this->t('All (@n)', ['@n' => array_sum($counts)]) : $this->t('@status (@n)', [
+    foreach (array_merge([NULL, 'flagged'], ReviewStorage::STATUSES) as $key) {
+      $label = $key === NULL ? $this->t('All (@n)', ['@n' => array_sum(array_intersect_key($counts, array_flip(ReviewStorage::STATUSES)))]) : $this->t('@status (@n)', [
         '@status' => ucfirst($key),
         '@n' => $counts[$key],
       ]);
@@ -87,6 +87,7 @@ final class RunListController extends ControllerBase {
     $rows = [];
     foreach ($this->storage->listRuns($status, $strategy, 50, $page * 50) as $run) {
       $timings = json_decode($run['timings'], TRUE) ?: [];
+      $flags = array_filter(explode(',', (string) $run['review_flags']));
       $rows[] = [
         $this->dateFormatter->format((int) $run['created'], 'short'),
         [
@@ -100,7 +101,7 @@ final class RunListController extends ControllerBase {
         $run['error'] ? $this->t('error') : ($run['answer_status'] ?? '—'),
         isset($timings['total']) ? number_format($timings['total']) . ' ms' : '—',
         $run['tokens_in'] === NULL ? '—' : $run['tokens_in'] . ' / ' . $run['tokens_out'],
-        ['data' => ['#markup' => '<span class="med-eval-status med-eval-status--' . $run['review_status'] . '">' . $run['review_status'] . '</span>']],
+        ['data' => ['#markup' => '<span class="med-eval-status med-eval-status--' . $run['review_status'] . '">' . $run['review_status'] . '</span>' . ($flags ? ' <span class="med-eval-status med-eval-status--flagged" title="' . htmlspecialchars(implode(', ', $flags)) . '">⚑ ' . count($flags) . '</span>' : '')]],
       ];
     }
     $build['runs'] = [
@@ -152,7 +153,7 @@ final class RunListController extends ControllerBase {
    * Export runs, topics and judgments as JSON or CSV.
    */
   public function export(string $format, Request $request): Response {
-    $status = $this->filter($request->query->get('status'), ReviewStorage::STATUSES);
+    $status = $this->filter($request->query->get('status'), [...ReviewStorage::STATUSES, 'flagged']);
     $name = 'med-eval-runs' . ($status ? "-$status" : '') . '-' . gmdate('Ymd-His');
     if ($format === 'json') {
       $response = new JsonResponse($this->storage->export($status));

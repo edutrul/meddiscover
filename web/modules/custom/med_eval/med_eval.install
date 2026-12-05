@@ -49,6 +49,13 @@ function med_eval_schema(): array {
           'not null' => FALSE,
           'description' => 'USD, from configured token prices.',
         ],
+        'review_flags' => [
+          'type' => 'varchar_ascii',
+          'length' => 255,
+          'not null' => TRUE,
+          'default' => '',
+          'description' => 'Comma-separated ReviewRouter flags; empty when none.',
+        ],
         'review_status' => [
           'type' => 'varchar_ascii',
           'length' => 16,
@@ -175,5 +182,15 @@ function med_eval_update_11002(): void {
     if (!$schema->fieldExists('med_eval_result', $field)) {
       $schema->addField('med_eval_result', $field, $spec);
     }
+  }
+}
+
+/**
+ * Add review routing flags to stored runs.
+ */
+function med_eval_update_11003(): void {
+  $schema = \Drupal::database()->schema();
+  if (!$schema->fieldExists('med_eval_run', 'review_flags')) {
+    $schema->addField('med_eval_run', 'review_flags', med_eval_schema()['med_eval_run']['fields']['review_flags']);
   }
 }

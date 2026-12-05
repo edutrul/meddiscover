@@ -98,9 +98,11 @@ trait BuildsSearchAnswer {
         return $build;
 
       case 'abstained':
-        $text = $answer['reason'] === 'no_evidence'
-          ? $this->t('No MedlinePlus topic in this collection matches your question, so no answer was written.')
-          : $this->t('The matching topics do not answer this question, so no answer was written. The closest topics are listed below.');
+        $text = match ($answer['reason'] ?? NULL) {
+          'no_evidence' => $this->t('No MedlinePlus topic in this collection matches your question, so no answer was written.'),
+          'injection_suspected' => $this->t('Your question looks like instructions for the assistant rather than a health question, so no answer was written. The closest topics are listed below.'),
+          default => $this->t('The matching topics do not answer this question, so no answer was written. The closest topics are listed below.'),
+        };
         break;
 
       case 'withheld':
@@ -110,7 +112,12 @@ trait BuildsSearchAnswer {
       default:
         $text = $this->t('An answer could not be generated right now.');
     }
-    $build['message'] = ['#type' => 'html_tag', '#tag' => 'p', '#attributes' => ['role' => 'status'], '#value' => $text];
+    $build['message'] = [
+      '#type' => 'html_tag',
+      '#tag' => 'p',
+      '#attributes' => ['role' => 'status'],
+      '#value' => $text,
+    ];
     return $build;
   }
 

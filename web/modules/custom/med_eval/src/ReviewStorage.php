@@ -42,7 +42,10 @@ final class ReviewStorage {
    */
   public function listRuns(?string $status = NULL, ?string $strategy = NULL, int $limit = 50, int $offset = 0): array {
     $query = $this->database->select('med_eval_run', 'r')->fields('r')->orderBy('rid', 'DESC');
-    if ($status) {
+    if ($status === 'flagged') {
+      $query->condition('review_flags', '', '<>')->condition('review_status', 'pending');
+    }
+    elseif ($status) {
       $query->condition('review_status', $status);
     }
     if ($strategy) {
@@ -62,6 +65,7 @@ final class ReviewStorage {
     foreach ($this->database->query('SELECT review_status, COUNT(*) AS n FROM {med_eval_run} GROUP BY review_status') as $row) {
       $counts[$row->review_status] = (int) $row->n;
     }
+    $counts['flagged'] = (int) $this->database->query("SELECT COUNT(*) FROM {med_eval_run} WHERE review_flags <> '' AND review_status = 'pending'")->fetchField();
     return $counts;
   }
 
@@ -183,7 +187,7 @@ final class ReviewStorage {
   public function exportCsvRows(?string $status = NULL): array {
     $header = [
       'run_id', 'created', 'query', 'strategy', 'route', 'answer_status', 'review_status', 'model',
-      'tokens_in', 'tokens_out', 'total_ms', 'topic_id', 'title', 'score', 'original_position',
+      'tokens_in', 'tokens_out', 'total_ms', 'review_flags', 'topic_id', 'title', 'score', 'original_position',
       'position', 'human_position', 'human_grade', 'used_as_source', 'cited', 'review_comment',
     ];
     $rows = [$header];
@@ -192,7 +196,7 @@ final class ReviewStorage {
         $rows[] = [
           $run['run_id'], gmdate('c', (int) $run['created']), $run['query'], $run['strategy'], $run['route'],
           $run['answer_status'], $run['review_status'], $run['model'], $run['tokens_in'], $run['tokens_out'],
-          $run['timings']['total'] ?? NULL, $topic['topic_id'] ?? NULL, $topic['title'] ?? NULL, $topic['score'] ?? NULL,
+          $run['timings']['total'] ?? NULL, $run['review_flags'], $topic['topic_id'] ?? NULL, $topic['title'] ?? NULL, $topic['score'] ?? NULL,
           $topic['original_position'] ?? NULL, $topic['position'] ?? NULL, $topic['human_position'] ?? NULL,
           $topic['human_grade'] ?? NULL, $topic['used_as_source'] ?? NULL, $topic['cited'] ?? NULL, $run['review_comment'],
         ];

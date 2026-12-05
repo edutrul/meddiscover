@@ -70,7 +70,13 @@ final class ReviewStorageTest extends KernelTestBase {
    */
   public function testReviewKeepsOriginalRanking(): void {
     $storage = $this->container->get('med_eval.review_storage');
-    $this->assertSame(['pending' => 1, 'approved' => 0, 'rejected' => 0, 'corrected' => 0], $storage->counts());
+    $this->assertSame([
+      'pending' => 1,
+      'approved' => 0,
+      'rejected' => 0,
+      'corrected' => 0,
+      'flagged' => 0,
+    ], $storage->counts());
     $storage->saveReview($this->rid, 'corrected', [
       '101' => ['grade' => '1', 'position' => 2],
       '102' => ['grade' => '3', 'position' => -1],
