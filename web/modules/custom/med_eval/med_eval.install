@@ -49,6 +49,17 @@ function med_eval_schema(): array {
           'not null' => FALSE,
           'description' => 'USD, from configured token prices.',
         ],
+        'review_status' => [
+          'type' => 'varchar_ascii',
+          'length' => 16,
+          'not null' => TRUE,
+          'default' => 'pending',
+          'description' => 'pending, approved, rejected or corrected.',
+        ],
+        'corrected_answer' => ['type' => 'text', 'not null' => FALSE, 'description' => 'Reviewer-written answer.'],
+        'review_comment' => ['type' => 'text', 'not null' => FALSE],
+        'reviewer_uid' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => FALSE],
+        'reviewed' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => FALSE, 'description' => 'Unix timestamp.'],
         'error' => [
           'type' => 'varchar_ascii',
           'length' => 255,
@@ -58,7 +69,11 @@ function med_eval_schema(): array {
       ],
       'primary key' => ['rid'],
       'unique keys' => ['run_id' => ['run_id']],
-      'indexes' => ['created' => ['created'], 'query_hash' => ['query_hash']],
+      'indexes' => [
+        'created' => ['created'],
+        'query_hash' => ['query_hash'],
+        'review_status' => ['review_status'],
+      ],
     ],
     'med_eval_result' => [
       'description' => 'Topics retrieved by a run, with original and displayed positions.',
@@ -88,8 +103,50 @@ function med_eval_schema(): array {
         ],
         'used_as_source' => ['type' => 'int', 'size' => 'tiny', 'not null' => TRUE, 'default' => 0],
         'cited' => ['type' => 'int', 'size' => 'tiny', 'not null' => TRUE, 'default' => 0],
-      ],
+      ] + med_eval_review_fields(),
       'primary key' => ['rid', 'topic_id'],
     ],
   ];
+}
+
+/**
+ * Human judgment columns of med_eval_result.
+ */
+function med_eval_review_fields(): array {
+  return [
+    'human_grade' => [
+      'type' => 'int',
+      'size' => 'tiny',
+      'unsigned' => TRUE,
+      'not null' => FALSE,
+      'description' => '0 Irrelevant, 1 Slightly relevant, 2 Relevant, 3 Highly relevant.',
+    ],
+    'human_position' => [
+      'type' => 'int',
+      'unsigned' => TRUE,
+      'not null' => FALSE,
+      'description' => 'Position in the reviewer ranking, 1-based.',
+    ],
+  ];
+}
+
+/**
+ * Add human review columns to stored runs and topics.
+ */
+function med_eval_update_11001(): void {
+  $schema = \Drupal::database()->schema();
+  $tables = med_eval_schema();
+  foreach (['review_status', 'corrected_answer', 'review_comment', 'reviewer_uid', 'reviewed'] as $field) {
+    if (!$schema->fieldExists('med_eval_run', $field)) {
+      $schema->addField('med_eval_run', $field, $tables['med_eval_run']['fields'][$field]);
+    }
+  }
+  if (!$schema->indexExists('med_eval_run', 'review_status')) {
+    $schema->addIndex('med_eval_run', 'review_status', ['review_status'], $tables['med_eval_run']);
+  }
+  foreach (med_eval_review_fields() as $field => $spec) {
+    if (!$schema->fieldExists('med_eval_result', $field)) {
+      $schema->addField('med_eval_result', $field, $spec);
+    }
+  }
 }

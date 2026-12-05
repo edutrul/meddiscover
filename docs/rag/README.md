@@ -5,7 +5,7 @@ medDiscover's RAG pipeline is plain Drupal services: no LangChain, no LangGraph.
 | Stage | Issue | What it adds | Status |
 |---|---|---|---|
 | 1. Persistence and observability | #116 | Opt-in, redacted storage of every run: routing, retrieved topics with scores and original positions, answer, model, settings, latency, tokens, cost, errors | Done |
-| 2. Human review | #117 | Admin dashboard: 0–3 relevance grades, drag-and-drop human ranking, approve/reject/correct, comments, export | Planned |
+| 2. Human review | #117 | Admin dashboard: 0–3 relevance grades, drag-and-drop human ranking, approve/reject/correct, comments, export | Done |
 | 3. Evaluation | #118 | P@K, R@K, MRR, NDCG@K, Hit Rate@K; LLM-judge generation metrics; operational metrics; frozen baseline | Planned |
 | 4. Reranking | #119 | Optional reranker behind a settings toggle, compared with the baseline and human rankings | Planned |
 | 5. Guardrails | #120 | Evidence sufficiency, review routing, injection tests; never a diagnosis | Planned |
@@ -47,3 +47,17 @@ Example run captured locally on 2026-12-05 (gemma3:12b, 24 MedlinePlus topics):
 | My name is [NAME], can stress cause high blood pressure? | ask | abstained (no_evidence) | 0 | – | 16 | – |
 
 The first embedding call includes model loading, which explains the 3.9 s embedding time.
+
+## 2. Human review
+
+`/admin/reports/med-eval` lists stored runs with a pending filter. Each run page lets a reviewer grade every retrieved topic from 0 to 3, drag topics into the ideal order, and approve, reject or correct the answer. Three rankings sit side by side in `med_eval_result`:
+
+| Column | Written by | Meaning |
+|---|---|---|
+| `original_position` | Retriever | Order returned by semantic, lexical or hybrid retrieval |
+| `position` | Pipeline | Order shown (Ask moves cited topics first) |
+| `human_position`, `human_grade` | Reviewer | Ideal order and graded relevance |
+
+These human labels are the ground truth for stage 3 (NDCG@K needs graded relevance) and the comparison target for stage 4 (does reranking move closer to the human order?).
+
+Example from a local review on 2026-12-05: "What causes asthma attacks?" retrieved Allergy (1), Anaphylaxis (2) and Hay Fever (3), because the 24-topic corpus has no asthma topic. The reviewer ranked Hay Fever first (grade 2), Anaphylaxis second (grade 3, kept second on purpose for the test) and Allergy last (grade 1). The stored rows keep the retriever order intact next to the human one.
