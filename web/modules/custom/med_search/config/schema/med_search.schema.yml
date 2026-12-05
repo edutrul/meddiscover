@@ -100,3 +100,6 @@ med_search.settings:
         Range:
           min: 200
           max: 10000
+    rerank_enabled:
+      type: boolean
+      label: 'Rerank retrieved topics before answering'

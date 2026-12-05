@@ -103,7 +103,7 @@ function med_eval_schema(): array {
         ],
         'used_as_source' => ['type' => 'int', 'size' => 'tiny', 'not null' => TRUE, 'default' => 0],
         'cited' => ['type' => 'int', 'size' => 'tiny', 'not null' => TRUE, 'default' => 0],
-      ] + med_eval_review_fields(),
+      ] + med_eval_review_fields() + med_eval_rerank_fields(),
       'primary key' => ['rid', 'topic_id'],
     ],
   ];
@@ -145,6 +145,33 @@ function med_eval_update_11001(): void {
     $schema->addIndex('med_eval_run', 'review_status', ['review_status'], $tables['med_eval_run']);
   }
   foreach (med_eval_review_fields() as $field => $spec) {
+    if (!$schema->fieldExists('med_eval_result', $field)) {
+      $schema->addField('med_eval_result', $field, $spec);
+    }
+  }
+}
+
+/**
+ * Reranking columns of med_eval_result.
+ */
+function med_eval_rerank_fields(): array {
+  return [
+    'rerank_position' => [
+      'type' => 'int',
+      'unsigned' => TRUE,
+      'not null' => FALSE,
+      'description' => 'Position after reranking, 1-based; NULL when not reranked.',
+    ],
+    'rerank_score' => ['type' => 'float', 'size' => 'big', 'not null' => FALSE],
+  ];
+}
+
+/**
+ * Add reranking columns to stored topics.
+ */
+function med_eval_update_11002(): void {
+  $schema = \Drupal::database()->schema();
+  foreach (med_eval_rerank_fields() as $field => $spec) {
     if (!$schema->fieldExists('med_eval_result', $field)) {
       $schema->addField('med_eval_result', $field, $spec);
     }

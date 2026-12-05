@@ -415,6 +415,7 @@ final class SearchForm extends FormBase {
       'retrieval' => ($t['semantic_ms'] ?? 0) + ($t['lexical_ms'] ?? 0) + ($t['fusion_ms'] ?? 0) ?: NULL,
       // Only measured when there was something to enrich.
       'enrichment' => $response['results'] ? $enrichment_ms : NULL,
+      'rerank' => $t['rerank_ms'] ?? NULL,
       'generation' => $t['generation_ms'] ?? NULL,
     ], fn($v) => $v !== NULL);
     $this->eventDispatcher->dispatch(new SearchCompletedEvent(

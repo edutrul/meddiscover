@@ -5,6 +5,7 @@ namespace Drupal\med_search;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\med_search\Rerank\RerankerInterface;
 use Drupal\node\NodeInterface;
 
 /**
@@ -59,23 +60,26 @@ TXT;
    *   Deterministic urgent-situation detector.
    * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
    *   Reads med_search.settings.
+   * @param \Drupal\med_search\Rerank\RerankerInterface|null $reranker
+   *   Optional reranker, used when rerank_enabled is on.
    */
   public function __construct(
     private array $retrievers,
     private GeneratorInterface $generator,
     private UrgencyDetector $urgency,
     private ConfigFactoryInterface $configFactory,
+    private ?RerankerInterface $reranker = NULL,
   ) {}
 
   /**
    * Service factory with the three retrieval strategies.
    */
-  public static function create(SearchStrategyInterface $semantic, SearchStrategyInterface $lexical, SearchStrategyInterface $hybrid, GeneratorInterface $generator, UrgencyDetector $urgency, ConfigFactoryInterface $config_factory): static {
+  public static function create(SearchStrategyInterface $semantic, SearchStrategyInterface $lexical, SearchStrategyInterface $hybrid, GeneratorInterface $generator, UrgencyDetector $urgency, ConfigFactoryInterface $config_factory, ?RerankerInterface $reranker = NULL): static {
     return new static([
       'semantic' => $semantic,
       'lexical' => $lexical,
       'hybrid' => $hybrid,
-    ], $generator, $urgency, $config_factory);
+    ], $generator, $urgency, $config_factory, $reranker);
   }
 
   /**
@@ -143,7 +147,28 @@ TXT;
       return $this->response(['status' => 'abstained', 'reason' => 'no_evidence'], [], $timings, $notices);
     }
 
-    // 3. Grounded context from the best accepted topics.
+    // Retriever order, kept for evaluation before any reordering.
+    $retrieved_order = array_column($results, 'id');
+
+    // 3a. Optional reranking: the best graded topics become the sources.
+    $rerank = NULL;
+    if ($this->reranker && $config->get('rerank_enabled')) {
+      $start = hrtime(TRUE);
+      try {
+        $results = $this->reranker->rerank($query, $results);
+        $rerank = ['id' => $this->reranker->id(), 'applied' => TRUE];
+        if ($this->generator instanceof UsageReportingInterface) {
+          $rerank['usage'] = $this->generator->lastUsage();
+        }
+      }
+      catch (\Throwable $e) {
+        // Keep the retriever order; never block the answer on reranking.
+        $rerank = ['id' => $this->reranker->id(), 'applied' => FALSE, 'error' => $e::class];
+      }
+      $timings['rerank_ms'] = (hrtime(TRUE) - $start) / 1e6;
+    }
+
+    // 3b. Grounded context from the best accepted topics.
     $sources = [];
     foreach (array_slice($results, 0, (int) $config->get('rag_sources')) as $i => $result) {
       $sources['S' . ($i + 1)] = $result;
@@ -158,13 +183,14 @@ TXT;
     catch (\Throwable) {
       $timings['generation_ms'] = (hrtime(TRUE) - $start) / 1e6;
       $notices[] = $this->t('An answer could not be generated right now. The matching topics are listed below.');
-      return $this->response(['status' => 'unavailable'], $results, $timings, $notices) + ['generation' => $this->generationMeta()];
+      return $this->response(['status' => 'unavailable'], $results, $timings, $notices) + [
+        'generation' => $this->generationMeta() + ['retrieved_order' => $retrieved_order, 'rerank' => $rerank],
+      ];
     }
     $timings['generation_ms'] = (hrtime(TRUE) - $start) / 1e6;
 
     // 5. Verification.
     $answer = self::verify($output, $sources, (int) $config->get('rag_source_chars'));
-    $retrieved_order = array_column($results, 'id');
     $cited = array_unique(array_merge(...array_column($answer['statements'] ?? [], 'citations') ?: [[]]));
     // Cited topics first, then the other retrieved topics in rank order.
     usort($results, fn($a, $b) => [!in_array($a['id'], $cited, TRUE)] <=> [!in_array($b['id'], $cited, TRUE)]);
@@ -172,6 +198,7 @@ TXT;
     $response['generation'] = $this->generationMeta() + [
       'retrieved_order' => $retrieved_order,
       'sources' => array_map(fn($source) => $source['id'], $sources),
+      'rerank' => $rerank,
     ];
     if ($includePrompt) {
       $response['generation_debug'] = [

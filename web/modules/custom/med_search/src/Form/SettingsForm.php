@@ -105,6 +105,12 @@ final class SettingsForm extends ConfigFormBase {
       '#max' => 10,
       '#config_target' => $target('rag_sources'),
     ];
+    $form['answers']['rerank_enabled'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Rerank retrieved topics before answering'),
+      '#description' => $this->t('Off by default. The local model grades each retrieved topic for the question and the best graded topics become the sources. Adds one model call (several seconds) per answer. Retriever scores and positions are kept for comparison.'),
+      '#config_target' => $target('rerank_enabled'),
+    ];
     $form['answers']['rag_source_chars'] = [
       '#type' => 'number',
       '#title' => $this->t('Characters of each topic'),

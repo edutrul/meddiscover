@@ -133,6 +133,7 @@ Answers use the AI module's `chat_with_structured_response` operation: the JSON 
 | `lexical_min_match` | `2<75%` | Solr minimum-should-match |
 | `hybrid_depth`, `hybrid_rrf_k` | 20, 60 | Candidates per list and the RRF constant |
 | `rag_strategy`, `rag_sources`, `rag_source_chars` | `semantic`, 3, 2500 | Retrieval used for answers, and how much source text the model sees |
+| `rerank_enabled` | `false` | Grade retrieved topics with the local model before choosing sources (`Rerank\LlmReranker`); see `docs/evaluation/reranking.md` |
 | `generation_max_tokens` | 800 | Longer output is a failure, never shown truncated |
 | `model_digest`, `generation_model_digest` | pinned | With Ollama, the exact model versions; a changed model fails loudly instead of mixing vectors |
 | `dimensions`, `context_length` | 768, 2048 | Vector size and embedding context |

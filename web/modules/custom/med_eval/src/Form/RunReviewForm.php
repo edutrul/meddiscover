@@ -112,6 +112,7 @@ final class RunReviewForm extends FormBase {
         $this->t('Topic'),
         $this->t('Score'),
         $this->t('Retriever #'),
+        $this->t('Reranked #'),
         $this->t('Shown #'),
         $this->t('Source / cited'),
         $this->t('Relevance'),
@@ -139,6 +140,7 @@ final class RunReviewForm extends FormBase {
         ] : ['#plain_text' => $title],
         'score' => ['#plain_text' => $result['score'] === NULL ? '—' : number_format((float) $result['score'], 4)],
         'original' => ['#plain_text' => $result['original_position']],
+        'reranked' => ['#plain_text' => $result['rerank_position'] === NULL ? '—' : $result['rerank_position'] . ' (' . number_format((float) $result['rerank_score'], 0) . ')'],
         'shown' => ['#plain_text' => $result['position']],
         'flags' => ['#plain_text' => ($result['used_as_source'] ? $this->t('source') : '—') . ($result['cited'] ? ' · ' . $this->t('cited') : '')],
         'grade' => [

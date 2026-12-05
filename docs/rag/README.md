@@ -7,7 +7,7 @@ medDiscover's RAG pipeline is plain Drupal services: no LangChain, no LangGraph.
 | 1. Persistence and observability | #116 | Opt-in, redacted storage of every run: routing, retrieved topics with scores and original positions, answer, model, settings, latency, tokens, cost, errors | Done |
 | 2. Human review | #117 | Admin dashboard: 0–3 relevance grades, drag-and-drop human ranking, approve/reject/correct, comments, export | Done |
 | 3. Evaluation | #118 | P@K, R@K, MRR, NDCG@K, Hit Rate@K; LLM-judge generation metrics; operational metrics; frozen baseline | Done |
-| 4. Reranking | #119 | Optional reranker behind a settings toggle, compared with the baseline and human rankings | Planned |
+| 4. Reranking | #119 | Optional reranker behind a settings toggle, compared with the baseline and human rankings | Done |
 | 5. Guardrails | #120 | Evidence sufficiency, review routing, injection tests; never a diagnosis | Planned |
 
 ## Pipeline and where each stage hooks in
@@ -65,3 +65,7 @@ Example from a local review on 2026-12-05: "What causes asthma attacks?" retriev
 ## 3. Evaluation
 
 See [rag-evaluation.md](../evaluation/rag-evaluation.md). Baseline on 2026-12-05: semantic MRR@5 0.900, NDCG@5 0.884, Hit@3 0.920; Ask expected behavior 31/31, citation precision 0.867, lexical support 0.947; generation p50 15.0 s. The local LLM judge saturated at 1.0, so the deterministic metrics and human grades carry the signal.
+
+## 4. Reranking
+
+See [reranking.md](../evaluation/reranking.md). The LLM reranker (toggle, off by default) lifted P@1 from 0.880 to 0.920 and MRR@5 from 0.900 to 0.920, cost about 3.6 s per answer, and lowered citation precision from 0.867 to 0.817. The recommendation is to keep it off for this corpus.
