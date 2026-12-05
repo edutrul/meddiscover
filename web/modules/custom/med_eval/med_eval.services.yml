@@ -17,3 +17,9 @@ services:
     class: Drupal\med_eval\ReviewStorage
     arguments: ['@database', '@datetime.time']
   Drupal\med_eval\ReviewStorage: '@med_eval.review_storage'
+  med_eval.judge:
+    class: Drupal\med_eval\LlmJudge
+    arguments: ['@med_search.generator']
+  med_eval.report:
+    class: Drupal\med_eval\EvalReport
+    arguments: ['@database']

@@ -1,0 +1,8 @@
+med_eval.runs:
+  title: 'Runs'
+  route_name: med_eval.runs
+  base_route: med_eval.runs
+med_eval.metrics:
+  title: 'Metrics'
+  route_name: med_eval.metrics
+  base_route: med_eval.runs
