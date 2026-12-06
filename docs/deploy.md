@@ -60,13 +60,55 @@ Ollama runs in its own container (`meddiscover-ollama`), outside DDEV. Its confi
 | Memory | 4.5 GB | |
 | `OLLAMA_MAX_LOADED_MODELS` | `2` | The embedding model (`nomic-embed-text:v1.5`, ~390 MB) and the generation model (`meddiscover-qwen:0.5b`, ~490 MB) stay in memory together. |
 | `OLLAMA_NUM_PARALLEL` | `1` | |
-| `OLLAMA_KEEP_ALIVE` | `24h` | With Ollama's default of 5 minutes, both models unloaded after a quiet spell. The next visitor then paid ~9 s to reload the embedding model and ~6 s to reload qwen. |
+| `OLLAMA_KEEP_ALIVE` | `-1` (forever) | With Ollama's default of 5 minutes, both models unloaded after a quiet spell. The next visitor then paid ~9 s to reload the embedding model and ~6 s to reload qwen. Both models together use under 1 GB of the 4.5 GB limit, so nothing is gained by unloading them. Write `-1`, not `1`: a bare number is seconds, so `1` would unload the models after one second. |
 
 Measured on the server, warm, using the service calls rather than HTTP:
 
 - semantic retrieval: 0.1–0.5 s;
 - urgent and abstained answers: under 1 s;
 - a generated answer: 10–15 s, almost all of it CPU generation at about 30 tokens/s.
+
+The models are loaded into memory again in three cases:
+
+- the container restarts (`restart: unless-stopped` brings it back, and the first search loads the models);
+- someone runs `ollama stop`;
+- a deployment runs, because its smoke checks load both models.
+
+### Why two models
+
+Every RAG pipeline in this project uses two models with different jobs:
+
+| Model | Job | Output |
+|---|---|---|
+| Embedding: `nomic-embed-text:v1.5` | Turns a topic or a query into a vector, so pgvector can find topics with similar meaning. This is the semantic search, used by every search mode and by Ask's retrieval step. | 768 numbers |
+| Generation: `meddiscover-qwen:0.5b` on the server, `gemma3:12b` locally | Writes Ask's short, cited answer from the retrieved topics. | Text |
+
+Hosted APIs follow the same split, even when one SDK hides it. For example, OpenAI pairs `text-embedding-3-small` with a chat model, and Gemini pairs `text-embedding-004` with a chat model. Using one model for both jobs is possible: Ollama can return embeddings from a chat model. It is a poor trade here, for three reasons:
+
+- Generative models are not trained so that texts with similar meaning produce nearby vectors, so retrieval quality drops.
+- The vector size changes (768 → 896 for qwen 0.5b), which means a pgvector column change and a full re-index.
+- The frozen evaluation baseline (P@1 0.88) would no longer describe the system.
+
+Dropping the generation model instead would keep search but remove Ask and its guardrails. Neither option makes anything faster: both models fit in memory together, and the slow part is CPU generation.
+
+### Updating a model
+
+`OLLAMA_KEEP_ALIVE=-1` keeps the loaded copy in memory, but it does not stop updates. Two safeguards make a model change deliberate:
+
+- Ollama keeps serving the copy already in memory until that model is unloaded.
+- Drupal pins the exact model build, so a changed model is caught:
+  - the generation model through `generation_model_digest`;
+  - the embedding model through `model_digest`.
+
+To update a model:
+
+```sh
+docker exec meddiscover-ollama ollama pull nomic-embed-text:v1.5   # or re-run configure-launchpad-search.sh for qwen
+docker exec meddiscover-ollama ollama stop <model>                 # unload the old weights
+# Update the pinned digest. For qwen, put it in settings.local.php.
+# For the embedding model, put it in config/sync and re-index, because old and new vectors are not comparable.
+ddev drush php:script scripts/search/index.php                     # embedding model only
+```
 
 ## Rollback by hand
 
