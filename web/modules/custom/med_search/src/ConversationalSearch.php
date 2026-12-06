@@ -2,6 +2,7 @@
 
 namespace Drupal\med_search;
 
+use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Config\ConfigFactoryInterface;
@@ -35,6 +36,21 @@ final class ConversationalSearch implements SearchStrategyInterface {
    * grade, the answer abstains with reason insufficient_evidence.
    */
   public const MED_MIN_RERANK_GRADE = 1;
+
+  /**
+   * Curated Ask examples whose verified model output may be cached.
+   *
+   * Only these questions (ignoring case and outer spaces) are eligible, so
+   * text a visitor types is never stored. The cache key includes the exact
+   * prompt, so a differently cased variant is generated and stored separately.
+   * Keep in sync with the conversational examples in
+   * \Drupal\med_search\Form\SearchForm::buildForm().
+   */
+  public const MED_CACHED_QUESTIONS = [
+    'What is HbA1c?',
+    'How can I prevent type 2 diabetes?',
+    'What can trigger a migraine?',
+  ];
 
   public const MED_SYSTEM_PROMPT = <<<'TXT'
 You write short educational health information for medDiscover, using only the SOURCES provided.
@@ -72,6 +88,8 @@ TXT;
    *   Optional reranker, used when rerank_enabled is on.
    * @param \Drupal\med_search\InjectionDetector $injection
    *   Prompt-injection detector for the question.
+   * @param \Drupal\Core\Cache\CacheBackendInterface|null $answerCache
+   *   Stores verified model output for MED_CACHED_QUESTIONS; NULL disables it.
    */
   public function __construct(
     private array $retrievers,
@@ -80,17 +98,18 @@ TXT;
     private ConfigFactoryInterface $configFactory,
     private ?RerankerInterface $reranker = NULL,
     private InjectionDetector $injection = new InjectionDetector(),
+    private ?CacheBackendInterface $answerCache = NULL,
   ) {}
 
   /**
    * Service factory with the three retrieval strategies.
    */
-  public static function create(SearchStrategyInterface $semantic, SearchStrategyInterface $lexical, SearchStrategyInterface $hybrid, GeneratorInterface $generator, UrgencyDetector $urgency, ConfigFactoryInterface $config_factory, ?RerankerInterface $reranker = NULL): static {
+  public static function create(SearchStrategyInterface $semantic, SearchStrategyInterface $lexical, SearchStrategyInterface $hybrid, GeneratorInterface $generator, UrgencyDetector $urgency, ConfigFactoryInterface $config_factory, ?RerankerInterface $reranker = NULL, ?CacheBackendInterface $answer_cache = NULL): static {
     return new static([
       'semantic' => $semantic,
       'lexical' => $lexical,
       'hybrid' => $hybrid,
-    ], $generator, $urgency, $config_factory, $reranker);
+    ], $generator, $urgency, $config_factory, $reranker, new InjectionDetector(), $answer_cache);
   }
 
   /**
@@ -209,31 +228,49 @@ TXT;
     }
     $prompt = self::prompt($query, $sources, (int) $config->get('rag_source_chars'));
 
-    // 6. Generation.
+    // 6. Generation. A curated example question reuses the verified output of
+    // an identical earlier request: same prompt (question and source text),
+    // schema, model and model build. Output is deterministic (temperature 0,
+    // fixed seed), so a cache hit equals a fresh generation.
+    $cid = $this->cacheId($query, $prompt, array_keys($sources));
     $start = hrtime(TRUE);
-    try {
-      $output = $this->generator->generate(self::MED_SYSTEM_PROMPT, $prompt, self::schema(array_keys($sources)));
+    $cached = $cid !== NULL ? $this->answerCache->get($cid) : FALSE;
+    if ($cached) {
+      $output = $cached->data;
     }
-    catch (\Throwable) {
-      $timings['generation_ms'] = (hrtime(TRUE) - $start) / 1e6;
-      $notices[] = $this->t('An answer could not be generated right now. The matching topics are listed below.');
-      return $this->response(['status' => 'unavailable'], $results, $timings, $notices) + [
-        'generation' => $this->generationMeta() + ['retrieved_order' => $retrieved_order, 'rerank' => $rerank],
-      ];
+    else {
+      try {
+        $output = $this->generator->generate(self::MED_SYSTEM_PROMPT, $prompt, self::schema(array_keys($sources)));
+      }
+      catch (\Throwable) {
+        $timings['generation_ms'] = (hrtime(TRUE) - $start) / 1e6;
+        $notices[] = $this->t('An answer could not be generated right now. The matching topics are listed below.');
+        return $this->response(['status' => 'unavailable'], $results, $timings, $notices) + [
+          'generation' => $this->generationMeta() + ['retrieved_order' => $retrieved_order, 'rerank' => $rerank],
+        ];
+      }
     }
     $timings['generation_ms'] = (hrtime(TRUE) - $start) / 1e6;
 
-    // 7. Verification.
+    // 7. Verification, also for cached output.
     $answer = self::verify($output, $sources, (int) $config->get('rag_source_chars'));
+    // Only verified answers are kept; a withheld one is retried next time.
+    if ($cid !== NULL && !$cached && $answer['status'] === 'answered') {
+      $this->answerCache->set($cid, $output);
+    }
     $cited = array_unique(array_merge(...array_column($answer['statements'] ?? [], 'citations') ?: [[]]));
     // Cited topics first, then the other retrieved topics in rank order.
     usort($results, fn($a, $b) => [!in_array($a['id'], $cited, TRUE)] <=> [!in_array($b['id'], $cited, TRUE)]);
     $response = $this->response($answer, $results, $timings, $notices);
-    $response['generation'] = $this->generationMeta() + [
+    $response['generation'] = [
       'retrieved_order' => $retrieved_order,
       'sources' => array_map(fn($source) => $source['id'], $sources),
       'rerank' => $rerank,
-    ];
+      'cache' => $cid === NULL ? 'off' : ($cached ? 'hit' : 'miss'),
+    ] + ($cached ? [
+      'model' => $this->generator->modelId(),
+      'usage' => ['input' => NULL, 'output' => NULL, 'total' => NULL],
+    ] : []) + $this->generationMeta();
     if ($includePrompt) {
       $response['generation_debug'] = [
         'model' => $this->generator->modelId(),
@@ -416,6 +453,31 @@ TXT;
         'total' => NULL,
       ],
     ];
+  }
+
+  /**
+   * Answer cache ID for a curated example question, otherwise NULL.
+   *
+   * The ID hashes everything that shapes the output, so a change of source
+   * text, prompt, schema, model, model build or token limit regenerates.
+   */
+  private function cacheId(string $query, string $prompt, array $labels): ?string {
+    if ($this->answerCache === NULL) {
+      return NULL;
+    }
+    $curated = array_map('mb_strtolower', self::MED_CACHED_QUESTIONS);
+    if (!in_array(mb_strtolower(trim($query)), $curated, TRUE)) {
+      return NULL;
+    }
+    $config = $this->configFactory->get('med_search.settings');
+    return 'med_search:answer:' . hash('sha256', json_encode([
+      self::MED_SYSTEM_PROMPT,
+      $prompt,
+      self::schema($labels),
+      $this->generator->modelId(),
+      $config->get('generation_model_digest'),
+      $config->get('generation_max_tokens'),
+    ]));
   }
 
   /**

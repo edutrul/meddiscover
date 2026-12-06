@@ -81,6 +81,9 @@ final class SearchDebugPanel {
       }
       $rows[] = $row($this->t('Answer status'), $status, $this->t('Whether a cited answer was produced, skipped for insufficient evidence, withheld, or unavailable.'));
     }
+    if (($response['generation']['cache'] ?? NULL) === 'hit') {
+      $rows[] = $row($this->t('Answer cache'), $this->t('hit'), $this->t('This is a curated example question. Its verified model output for the same sources, model and model build was reused instead of generating again, and the citations were verified again. Questions you type are never cached.'));
+    }
     return [
       '#type' => 'details',
       '#title' => $this->t('Developer details for this search'),

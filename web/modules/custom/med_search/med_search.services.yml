@@ -77,6 +77,6 @@ services:
   med_search.strategy.conversational:
     class: Drupal\med_search\ConversationalSearch
     factory: ['Drupal\med_search\ConversationalSearch', 'create']
-    arguments: ['@med_search.strategy.semantic', '@med_search.strategy.lexical', '@med_search.strategy.hybrid', '@med_search.generator', '@med_search.urgency', '@config.factory', '@med_search.reranker']
+    arguments: ['@med_search.strategy.semantic', '@med_search.strategy.lexical', '@med_search.strategy.hybrid', '@med_search.generator', '@med_search.urgency', '@config.factory', '@med_search.reranker', '@cache.default']
     calls: [[setStringTranslation, ['@string_translation']]]
     tags: [{ name: med_search.strategy }]

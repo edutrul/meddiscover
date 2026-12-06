@@ -91,6 +91,8 @@ final class SearchForm extends FormBase {
       '#attributes' => ['class' => ['med-search__lead']],
       '#value' => $automatic ? $this->t('Search a topic or ask a question about MedlinePlus health information.') : $this->t('Find trusted health information from MedlinePlus.'),
     ];
+    // Conversational examples must match
+    // ConversationalSearch::MED_CACHED_QUESTIONS, which caches their answers.
     $examples = $conversational
       ? [
         $this->t('What is HbA1c?'),
