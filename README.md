@@ -62,7 +62,7 @@ input → urgent wording?  → safety message (911 / 988), no search, no AI
   - [activation](docs/architecture/007-activation.md)
   - [optimization](docs/architecture/008-optimization.md)
   - [search UI](docs/architecture/009-search-ui.md)
-- **How-to:** [migration](docs/migration.md) · [search setup](docs/search.md) · [analytics contract](docs/analytics.md)
+- **How-to:** [migration](docs/migration.md) · [search setup](docs/search.md) · [analytics contract](docs/analytics.md) · [deployment](docs/deploy.md)
 - **Evidence:**
   - [semantic search](docs/evaluation/semantic-search.md)
   - [retrieval comparison](docs/evaluation/hybrid-search.md)
