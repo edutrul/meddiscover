@@ -8,7 +8,8 @@
 #
 # Steps: lock, back up the database, check out the commit, re-exec the freshly
 # checked-out copy of this script, then composer install, updb, cim, cr, smoke
-# checks and model warm-up. Any failure after the checkout restores the previous
+# checks and model warm-up. Before the smoke checks it unloads Ollama models
+# whose loaded copy is older than the installed one and verifies the pins. Any failure after the checkout restores the previous
 # commit and the database backup.
 set -Eeuo pipefail
 
@@ -107,6 +108,8 @@ after_checkout() {
   log 'drush config:import'
   ddev drush config:import -y
   ddev drush cache:rebuild
+  log 'Ollama models: unload stale copies, verify Drupal pins'
+  ddev drush php:script scripts/ollama/models.php check
   log 'Smoke checks'
   smoke
   trap - ERR

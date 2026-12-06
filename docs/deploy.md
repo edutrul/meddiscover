@@ -93,22 +93,36 @@ Dropping the generation model instead would keep search but remove Ask and its g
 
 ### Updating a model
 
-`OLLAMA_KEEP_ALIVE=-1` keeps the loaded copy in memory, but it does not stop updates. Two safeguards make a model change deliberate:
+`OLLAMA_KEEP_ALIVE=-1` keeps the loaded copy in memory, but it does not block updates. One detail matters: after `ollama pull` or `ollama create` replaces a model on disk, Ollama keeps serving the old copy already in memory. `/api/ps` keeps reporting the old digest while `/api/tags` reports the new one. This was verified on 2026-12-06 by rebuilding a test model while it was loaded.
 
-- Ollama keeps serving the copy already in memory until that model is unloaded.
-- Drupal pins the exact model build, so a changed model is caught:
-  - the generation model through `generation_model_digest`;
-  - the embedding model through `model_digest`.
-
-To update a model:
+`scripts/ollama/models.php` handles this:
 
 ```sh
-docker exec meddiscover-ollama ollama pull nomic-embed-text:v1.5   # or re-run configure-launchpad-search.sh for qwen
-docker exec meddiscover-ollama ollama stop <model>                 # unload the old weights
-# Update the pinned digest. For qwen, put it in settings.local.php.
-# For the embedding model, put it in config/sync and re-index, because old and new vectors are not comparable.
-ddev drush php:script scripts/search/index.php                     # embedding model only
+# Pull, unload the stale copy, move the Drupal pin and (embedding model only) re-index:
+ddev drush php:script scripts/ollama/models.php update nomic-embed-text:v1.5
+# For a model rebuilt with `ollama create` (e.g. configure-launchpad-search.sh for qwen):
+ddev drush php:script scripts/ollama/models.php update meddiscover-qwen:0.5b no-pull
+# Unload stale copies and verify the pins without changing anything else:
+ddev drush php:script scripts/ollama/models.php check
 ```
+
+What the script does:
+
+- **Unloads stale copies.** Any loaded model whose digest differs from the installed one is unloaded with `keep_alive: 0`, the same thing `ollama stop` does. The next request loads the new copy.
+- **Moves the pin.** Drupal refuses to use a model whose digest differs from its pin: `generation_model_digest` for Ask and `model_digest` for embeddings. The script rewrites the pin in `settings.local.php` when it is overridden there, as on the server. Otherwise it writes the pin to active configuration, which you then export and commit.
+- **Re-indexes after an embedding-model update.** Vectors from two different model builds are not comparable.
+- **Runs on every deployment.** `deploy.sh` calls `check` before the smoke checks. A stale copy is therefore unloaded, and a pin that does not match the installed model fails the deploy and rolls it back. Visitors never see the "pinned model has changed" error.
+
+### Sharing Ollama with more RAG systems
+
+Keeping models loaded forever is right for one or two systems. When more systems (LangChain, LangGraph or others) join this server, follow these rules:
+
+- **One shared Ollama.** Point new containers at `meddiscover-ollama` over the `launchpad_ai` network instead of running an Ollama per project.
+- **One shared embedding model.** Use `nomic-embed-text:v1.5` everywhere it fits: it is small and stays loaded for every system. Each system still needs its own vectors, stored and indexed per system.
+- **Few, shared generation models.** Each 1–4B model takes 1–3.5 GB. With `OLLAMA_MAX_LOADED_MODELS=2`, a third model evicts one of the others even with `-1`, and that brings back the reload delays.
+- **Set keep-alive per request, not globally.** Ollama accepts `keep_alive` on each API call, and LangChain's `ChatOllama` and `OllamaEmbeddings` expose it. Keep models that are always in use at `-1` and occasional ones at `5m`.
+- **Budget memory.** The sum of models kept at `-1` must fit comfortably under the container limit. If it does not, raise the limit and `OLLAMA_MAX_LOADED_MODELS`, or move to a larger or GPU server.
+- **Expect a queue for generation.** With 4 CPUs and `OLLAMA_NUM_PARALLEL=1`, simultaneous generations wait for each other.
 
 ## Rollback by hand
 
