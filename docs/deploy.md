@@ -21,7 +21,7 @@ The public demo at <https://meddiscover.eduardotelaya.com> runs the same DDEV pr
       - the home page returns 200;
       - the review dashboard returns 403 to anonymous visitors;
       - semantic search returns results for `migraine`;
-      - one Ask request runs, which loads the generation model so the first visitor does not wait for it.
+      - Ask runs once for each curated example question. This loads the generation model and pre-computes those cached answers (see "Cached example answers" below).
    6. If any step after the checkout fails, it checks out the previous commit and imports the database backup.
 4. Finally the workflow checks the public site from the outside.
 
@@ -97,6 +97,18 @@ The models are loaded into memory again in three cases:
 - the container restarts (`restart: unless-stopped` brings it back, and the first search loads the models);
 - someone runs `ollama stop`;
 - a deployment runs, because its smoke checks load both models.
+
+### Cached example answers
+
+The three Ask examples under the search box are the demo path. On this CPU they would take 5–11 s each, so their verified model output is cached:
+
+- **Only `ConversationalSearch::MED_CACHED_QUESTIONS`.** These are the examples in `SearchForm`. Questions a visitor types are never cached or stored.
+- **The key is a hash of everything that shapes the output:** the system prompt, the full user prompt (question plus source text), the JSON schema, the model, its pinned digest and the token limit. Changing the content, the model or the configuration therefore regenerates the answer. Output is deterministic (temperature 0, fixed seed), so a cached answer equals a fresh one.
+- **Citation and safety verification still run on every hit.** Only `answered` output is stored, so a withheld answer is retried on the next request.
+- **The cache lives in `cache.default`.** Every `drush cr` empties it, and the deploy smoke checks then pre-compute all three answers.
+- **Hits are visible.** The developer details panel shows "Answer cache: hit", and `generation.cache` in the response is `hit`, `miss` or `off`.
+
+Measured locally: the first request took 17.6 s, and the cached one 0.01 s.
 
 ### Why two models
 

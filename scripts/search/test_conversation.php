@@ -8,7 +8,9 @@
  * needed. Real-model behavior is evaluated by evaluate_conversation.php.
  */
 
+use Drupal\Core\Cache\MemoryBackend;
 use Drupal\med_search\ConversationalSearch;
+use Drupal\med_search\InjectionDetector;
 use Drupal\med_search\GeneratorInterface;
 use Drupal\med_search\Rerank\LlmReranker;
 use Drupal\med_search\Rerank\RerankerInterface;
@@ -310,7 +312,31 @@ try {
   conv_expect($generator->calls === 1 && $response['generation']['rerank']['applied'] === FALSE && array_column($response['results'], 'id')[0] === 'test-1', 'A failing reranker must fall back to the retriever order.');
   $settings->set('rerank_enabled', FALSE)->save();
 
-  echo "PASS: urgency first, abstention without evidence, grounded prompt and schema, canonical citations, fabricated-citation/diagnosis/dose/contact rejection, unsupported-statement removal, source escaping, failure handling, injection abstention and reranker evidence guardrails.\n";
+  // 9. Answer cache: curated example questions only, verified output only.
+  $cache = new MemoryBackend(\Drupal::service('datetime.time'));
+  $cached_search = new ConversationalSearch(['semantic' => $retriever], $generator, new UrgencyDetector(), \Drupal::configFactory(), NULL, new InjectionDetector(), $cache);
+  $retriever->rows = [$row('test-1', 1)];
+  $generator->output = ['answerable' => TRUE, 'statements' => [$statement('Synthetic Topic One is synthetic fixture text.', ['S1'])]];
+  $generator->calls = 0;
+  $example = ConversationalSearch::MED_CACHED_QUESTIONS[0];
+  $first = $cached_search->search($example);
+  $second = $cached_search->search('  ' . $example . ' ');
+  conv_expect($generator->calls === 1 && $first['generation']['cache'] === 'miss' && $second['generation']['cache'] === 'hit' && $second['answer'] === $first['answer'], 'A curated example question must be generated once and then served from the cache.');
+  conv_expect($second['generation']['usage'] === ['input' => NULL, 'output' => NULL, 'total' => NULL], 'A cache hit must not report token usage.');
+  $cached_search->search('What is the synthetic topic?');
+  $cached_search->search('What is the synthetic topic?');
+  conv_expect($generator->calls === 3, 'Questions a visitor types must never be cached.');
+  $generator->output['statements'][0]['text'] = 'Synthetic Topic One has changed fixture text.';
+  $retriever->rows = [$row('test-2', 1)];
+  $changed = $cached_search->search($example);
+  conv_expect($generator->calls === 4 && $changed['generation']['cache'] === 'miss', 'Different source text must not reuse a cached answer.');
+  $cache->deleteAll();
+  $generator->output = ['answerable' => TRUE, 'statements' => [$statement('Synthetic fixture text.', ['S9'])]];
+  $cached_search->search($example);
+  $cached_search->search($example);
+  conv_expect($generator->calls === 6, 'Withheld output must not be cached.');
+
+  echo "PASS: urgency first, abstention without evidence, grounded prompt and schema, canonical citations, fabricated-citation/diagnosis/dose/contact rejection, unsupported-statement removal, source escaping, failure handling, injection abstention, reranker evidence guardrails and the curated-question answer cache.\n";
 }
 finally {
   \Drupal::configFactory()->getEditable('med_search.settings')->set('rerank_enabled', FALSE)->save();

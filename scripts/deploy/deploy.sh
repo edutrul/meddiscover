@@ -90,10 +90,15 @@ smoke() {
     $r = \Drupal::service("med_search.search")->search("migraine");
     if (empty($r["results"])) { throw new \RuntimeException("Semantic search returned no results."); }
     echo "Semantic search: " . count($r["results"]) . " results.\n";'
-  # Load the generation model so the first visitor does not pay the cold start.
+  # Load the generation model and pre-compute the curated example answers, so
+  # the demo questions are instant (cache:rebuild above emptied the cache).
+  # A withheld example is not cached and is simply generated on first use.
   ddev drush php:eval '
-    $r = \Drupal::service("med_search.strategy.conversational")->search("what causes migraines");
-    echo "Ask warm-up: " . ($r["answer"]["status"] ?? "unknown") . ".\n";'
+    $search = \Drupal::service("med_search.strategy.conversational");
+    foreach (\Drupal\med_search\ConversationalSearch::MED_CACHED_QUESTIONS as $question) {
+      $r = $search->search($question);
+      echo "Ask warm-up \"$question\": " . ($r["answer"]["status"] ?? "unknown") . ", cache " . ($r["generation"]["cache"] ?? "-") . ".\n";
+    }'
 }
 
 # Phase 2: runs from the newly checked-out copy.
