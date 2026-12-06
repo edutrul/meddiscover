@@ -1,6 +1,6 @@
 # Agent instructions
 
-Read PLAN.md and this file before work. Approved phase: **Phase 12 — RAG Evaluation & Optimization**, authorized by the owner on 2026-12-05, including merging its pull requests after checks pass (issues #116–#120). Phases 10 and 11 still require explicit owner approval.
+Read PLAN.md and this file before work. Approved phase: **Phase 12 — RAG Evaluation & Optimization**, authorized by the owner on 2026-12-05, including merging its pull requests after checks pass (issues #116–#120). Continuous deployment of `main` to the demo server (issue #126, `docs/deploy.md`) was authorized on 2026-12-06. Phases 10 and 11 still require explicit owner approval.
 
 - Inspect repository status, existing issues and documentation before changes. Preserve unrelated edits.
 - Every implementation task needs an issue first. Use `med-{issue}-{short-title}` branches and `MED-{issue}: Title` PR titles. Never commit to main after bootstrap.
