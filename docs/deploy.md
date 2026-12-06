@@ -42,7 +42,7 @@ $config['ai_provider_ollama.settings']['host_name'] = 'http://meddiscover-ollama
 $config['ai.settings']['default_providers']['chat']['model_id'] = 'meddiscover-qwen:0.5b';
 $config['ai.settings']['default_providers']['chat_with_structured_response']['model_id'] = 'meddiscover-qwen:0.5b';
 $config['med_search.settings']['generation_model_digest'] = '<digest of meddiscover-qwen:0.5b>';
-$config['med_search.settings']['generation_max_tokens'] = 192;
+$config['med_search.settings']['generation_max_tokens'] = 320;
 $config['med_search.settings']['rag_sources'] = 1;
 $config['med_search.settings']['rag_source_chars'] = 1200;
 $config['med_search.settings']['rerank_enabled'] = FALSE;
@@ -97,6 +97,33 @@ The models are loaded into memory again in three cases:
 - the container restarts (`restart: unless-stopped` brings it back, and the first search loads the models);
 - someone runs `ollama stop`;
 - a deployment runs, because its smoke checks load both models.
+
+### Token limit for answers
+
+qwen 0.5b pretty-prints its JSON answer: line breaks and indentation around every statement. Those whitespace tokens count toward `generation_max_tokens`. With the earlier server value of 192, answers of four or five statements ran out of tokens partway through the JSON. Drupal treats a truncated answer as a failure, so the visitor waited 7–9 s and then got "unavailable".
+
+On 2026-12-06 I compared three settings on six questions:
+
+| Setting | Answered | Average time |
+|---|---|---|
+| 192 tokens | 3/6 | 4.3 s |
+| 192 tokens, plus asking for compact JSON | 3/6 | 5.5 s (the model abstained more) |
+| **320 tokens** | **5/6** | **3.9 s** |
+
+With 320, long answers finish instead of being thrown away, so the average time drops too. The local default (gemma3:12b, 800 tokens) is unaffected.
+
+### Where the rest of a request's time goes
+
+Measured on 2026-12-06 for one cached example question:
+
+| Where it was measured | Time |
+|---|---|
+| Search alone (what the developer panel shows) | 0.1–0.4 s |
+| Full Ask request, from inside the web container | 0.65–0.7 s (+ Drupal building and rendering the page, ~0.3–0.5 s) |
+| Full Ask request, from the server through Caddy | 0.8–0.9 s |
+| Full Ask request, from a laptop in the Americas | about 2 s to the first byte on a fresh connection |
+
+That last number is mostly distance. The VPS is in France and the round trip from the Americas is about 177 ms. A new HTTPS connection costs about 0.4 s (TCP plus TLS) before the request is even sent. Browsers reuse the connection, and Caddy advertises HTTP/3, so later searches pay less. The remaining gap between the panel's "Total server time" and the browser is network time plus page rendering. Only a server closer to visitors would reduce it.
 
 ### Cached example answers
 
