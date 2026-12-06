@@ -46,6 +46,9 @@ $config['med_search.settings']['generation_max_tokens'] = 192;
 $config['med_search.settings']['rag_sources'] = 1;
 $config['med_search.settings']['rag_source_chars'] = 1200;
 $config['med_search.settings']['rerank_enabled'] = FALSE;
+// Thread-pinned copy of nomic (see "CPU and threads" below).
+$config['ai.settings']['default_providers']['embeddings']['model_id'] = 'meddiscover-nomic:v1.5';
+$config['med_search.settings']['model_digest'] = '<digest of meddiscover-nomic:v1.5>';
 ```
 
 `med_eval.settings:enabled` stays `false` on the server (the exported default), so public visitors' searches are not stored. The LLM reranker stays off because qwen 0.5b is too weak to grade relevance; see [reranking](evaluation/reranking.md).
@@ -56,17 +59,38 @@ Ollama runs in its own container (`meddiscover-ollama`), outside DDEV. Its confi
 
 | Setting | Value | Why |
 |---|---|---|
-| CPU | 4 cores | The VPS has no GPU. |
+| CPU | `cpuset: "0-3"` | The VPS has 6 vCPUs and no GPU. Ollama gets 4 fixed cores; see "CPU and threads" below. |
 | Memory | 4.5 GB | |
-| `OLLAMA_MAX_LOADED_MODELS` | `2` | The embedding model (`nomic-embed-text:v1.5`, ~390 MB) and the generation model (`meddiscover-qwen:0.5b`, ~490 MB) stay in memory together. |
+| `OLLAMA_MAX_LOADED_MODELS` | `2` | The embedding model (`meddiscover-nomic:v1.5`, ~390 MB) and the generation model (`meddiscover-qwen:0.5b`, ~490 MB) stay in memory together. |
 | `OLLAMA_NUM_PARALLEL` | `1` | |
 | `OLLAMA_KEEP_ALIVE` | `-1` (forever) | With Ollama's default of 5 minutes, both models unloaded after a quiet spell. The next visitor then paid ~9 s to reload the embedding model and ~6 s to reload qwen. Both models together use under 1 GB of the 4.5 GB limit, so nothing is gained by unloading them. Write `-1`, not `1`: a bare number is seconds, so `1` would unload the models after one second. |
 
 Measured on the server, warm, using the service calls rather than HTTP:
 
-- semantic retrieval: 0.1–0.5 s;
+- semantic retrieval: 0.1–0.3 s;
 - urgent and abstained answers: under 1 s;
-- a generated answer: 10–15 s, almost all of it CPU generation at about 30 tokens/s.
+- a generated answer: 5–11 s, almost all of it CPU generation of the structured JSON answer at 10–17 tokens/s.
+
+### CPU and threads
+
+On 2026-12-06 a visitor's Ask took 35 s. The query embedding alone took 10 s, although both models were loaded. Two causes added up:
+
+1. **CPU quota throttling.** `cpus: 4` is a CFS quota: up to 4 CPUs' worth of time per 100 ms, spread over all 6 host cores. llama.cpp runs short bursts on every thread, exhausts the quota and is paused until the next period. During 5 test embeddings the container was throttled for 14 s in total (`nr_throttled` / `throttled_usec` in the container's `cpu.stat`).
+2. **Thread oversubscription.** Without `num_thread`, llama.cpp starts one thread per host core (6). Its threads spin-wait for each other, so when there are more threads than usable cores, or another process holds a core, every operation waits for the slowest thread. With `cpuset: "0-3"` and the default thread count, a 3-token embedding still took about 2 s. With `num_thread` set to 4, 2 or 1, it took 0.08–0.2 s.
+
+The fix:
+
+- **`cpuset: "0-3"` instead of `cpus: 4`.** The cores are fixed, so there is no quota to exhaust.
+- **A fixed thread count for each model.** `meddiscover-qwen:0.5b` already had `num_thread 4`. For embeddings, `meddiscover-nomic:v1.5` is the same nomic weights with `num_thread 4`, built from the server-side `Ollama.Modelfile.meddiscover-nomic`:
+
+  ```text
+  FROM nomic-embed-text:v1.5
+  PARAMETER num_thread 4
+  ```
+
+  A new model name means a new digest. Changing it therefore takes the two overrides above, plus a re-index with `scripts/search/index.php`: 24 topics took about 1.5 minutes.
+
+Measured with qwen, 4 threads was faster than 3 or 2. Any other model added to this Ollama should also pin `num_thread` to the cores it can use.
 
 The models are loaded into memory again in three cases:
 
@@ -80,7 +104,7 @@ Every RAG pipeline in this project uses two models with different jobs:
 
 | Model | Job | Output |
 |---|---|---|
-| Embedding: `nomic-embed-text:v1.5` | Turns a topic or a query into a vector, so pgvector can find topics with similar meaning. This is the semantic search, used by every search mode and by Ask's retrieval step. | 768 numbers |
+| Embedding: `nomic-embed-text:v1.5` (`meddiscover-nomic:v1.5` on the server) | Turns a topic or a query into a vector, so pgvector can find topics with similar meaning. This is the semantic search, used by every search mode and by Ask's retrieval step. | 768 numbers |
 | Generation: `meddiscover-qwen:0.5b` on the server, `gemma3:12b` locally | Writes Ask's short, cited answer from the retrieved topics. | Text |
 
 Hosted APIs follow the same split, even when one SDK hides it. For example, OpenAI pairs `text-embedding-3-small` with a chat model, and Gemini pairs `text-embedding-004` with a chat model. Using one model for both jobs is possible: Ollama can return embeddings from a chat model. It is a poor trade here, for three reasons:
